@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/athithiyan_portfolio.html"
+    }
+  ]
+}
