@@ -29,7 +29,12 @@ for (const file of files) {
   const target = join(output,file.relative);
   mkdirSync(dirname(target), {recursive:true});
   let bytes = file.bytes;
-  if (/\.html?$/i.test(file.relative)) {
+  // Google verification files must be served byte-for-byte, not treated as pages.
+  const isGoogleVerification = /^google[0-9a-f]+\.html$/i.test(file.relative);
+  if (isGoogleVerification && bytes.toString('utf8').trim() !== 'google-site-verification: ' + file.relative) {
+    throw Error('Unexpected Google verification content in ' + file.relative);
+  }
+  if (/\.html?$/i.test(file.relative) && !isGoogleVerification) {
     const html = bytes.toString('utf8');
     if (!/<\/head\s*>/i.test(html)) throw Error('Missing head in ' + file.relative);
     bytes = html.replace(/<\/head\s*>/i, '<meta name="portfolio-version" content="' + version + '">\n<script src="/assets/release-check.js?v=' + version + '" defer></script>\n</head>');
