@@ -186,3 +186,17 @@ dialog .dialog-title{font-size:clamp(1.9rem,5vw,2.5rem);overflow-wrap:anywhere}
 .ecommerce-fallback a{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;text-decoration:underline;text-underline-offset:4px;font-weight:600}
 .ecommerce-preview-detail{aspect-ratio:auto!important;height:clamp(480px,58vw,760px);padding:36px 20px;border:1px solid var(--line);border-radius:var(--radius)}
 @media(max-width:420px){.ecommerce-preview{padding:34px 14px;aspect-ratio:1.2}.ecommerce-preview-detail{height:clamp(420px,158vw,690px);padding:34px 12px}.ecommerce-screen{height:calc(100% - 68px);max-width:calc(100% - 28px)}}
+
+/* Supplied Weather App artwork — preserve its original black background. */
+.weather-artwork{background:#000;color:#fff;isolation:isolate;display:grid;place-items:center;position:relative;padding:32px 20px;aspect-ratio:1.55}
+.weather-artwork:before{display:none}
+.weather-original{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:100%;width:100%;object-fit:contain;display:block}
+.weather-artwork .visual-id{color:#f5f2ed;text-shadow:0 1px 3px #000;z-index:2}
+.weather-artwork .visual-caption{z-index:2;background:#fffdfa;color:#34312c}
+.weather-artwork-fallback{position:relative;max-width:260px;padding:14px;text-align:center;color:#fff}
+.weather-artwork-fallback .eyebrow{color:#efb7a4;margin-bottom:8px}
+.weather-artwork-fallback a{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;text-decoration:underline;text-underline-offset:4px;font-weight:600}
+.weather-artwork-fallback a:hover{color:#efb7a4}
+.weather-artwork-fallback a:focus-visible{outline-color:#efb7a4}
+.case-hero .weather-artwork{aspect-ratio:1.35}
+@media(max-width:420px){.weather-artwork{aspect-ratio:1.25;padding:24px 10px}.case-hero .weather-artwork{aspect-ratio:1.15}}
