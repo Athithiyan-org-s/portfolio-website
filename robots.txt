@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://athithiyan.vercel.app/sitemap.xml
