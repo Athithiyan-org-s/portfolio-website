@@ -4,5 +4,22 @@
       "source": "/",
       "destination": "/athithiyan_portfolio.html"
     }
+  ],
+  "buildCommand": "node scripts/build-portfolio.mjs",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/portfolio-version.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
   ]
 }
