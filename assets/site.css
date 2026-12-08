@@ -175,3 +175,14 @@ dialog .dialog-title{font-size:clamp(1.9rem,5vw,2.5rem);overflow-wrap:anywhere}
   .project,.process-grid li{box-shadow:none}
   .identity-card{border:0}
 }
+
+/* Original portrait project screen; maintain a landscape gallery tile. */
+.ecommerce-preview{background:#e8e3f2;isolation:isolate;display:grid;place-items:center;padding:36px 20px;aspect-ratio:1.55}
+.ecommerce-preview:before{display:none}
+.ecommerce-screen{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:block;max-width:calc(100% - 40px);height:calc(100% - 72px);width:auto;object-fit:contain;min-height:0;min-width:0;border:1px solid #beb7d3;border-radius:10px;box-shadow:0 9px 24px #342b4830}
+.ecommerce-preview .visual-id{color:#3f315c}
+.ecommerce-fallback{text-align:center;color:var(--ink);max-width:250px;padding:4px}
+.ecommerce-fallback .eyebrow{color:var(--accent);margin-bottom:8px}
+.ecommerce-fallback a{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;text-decoration:underline;text-underline-offset:4px;font-weight:600}
+.ecommerce-preview-detail{aspect-ratio:auto!important;height:clamp(480px,58vw,760px);padding:36px 20px;border:1px solid var(--line);border-radius:var(--radius)}
+@media(max-width:420px){.ecommerce-preview{padding:34px 14px;aspect-ratio:1.2}.ecommerce-preview-detail{height:clamp(420px,158vw,690px);padding:34px 12px}.ecommerce-screen{height:calc(100% - 68px);max-width:calc(100% - 28px)}}
