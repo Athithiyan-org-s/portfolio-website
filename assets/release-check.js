@@ -6,6 +6,11 @@
   if (!valid.test(current || '') || !window.fetch) return;
   const interval = 60000;
   let timer, busy = false, lastCheck = 0, reloading = false;
+  let lastInteraction = 0;
+  const recordInteraction = () => { lastInteraction = Date.now(); };
+  for (const event of ['pointerdown', 'keydown', 'scroll', 'touchmove']) {
+    window.addEventListener(event, recordInteraction, {capture:true, passive:true});
+  }
   const schedule = () => {
     clearTimeout(timer);
     if (!document.hidden && !reloading) timer = setTimeout(check, interval);
@@ -26,7 +31,7 @@
       if (!live.ok) return;
       const doc = new DOMParser().parseFromString(await live.text(),'text/html');
       if (doc.querySelector('meta[name="portfolio-version"]')?.content !== version || document.hidden) return;
-      if (document.querySelector('dialog[open]') || document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return;
+      if (Date.now() - lastInteraction < 15000 || document.querySelector('[aria-expanded="true"]') || window.getSelection()?.toString() || document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return;
       // Avoid refresh loops if a browser or intermediate cache serves an older document.
       const key = 'portfolio-reload:' + location.pathname;
       try {
