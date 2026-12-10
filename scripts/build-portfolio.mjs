@@ -67,7 +67,8 @@ for (const file of files) {
     throw Error('Unexpected Google verification content in ' + file.relative);
   }
   if (/\.html?$/i.test(file.relative) && !isGoogleVerification) {
-    const html = inlineStyles(bytes.toString('utf8'), file.relative, styles);
+    const html = inlineStyles(bytes.toString('utf8'), file.relative, styles)
+      .replace('<script src="/assets/experience.js"></script>', '<script src="/assets/experience.js?v=' + version + '"></script>');
     if (!/<\/head\s*>/i.test(html)) throw Error('Missing head in ' + file.relative);
     bytes = html.replace(/<\/head\s*>/i, '<meta name="portfolio-version" content="' + version + '">\n<script src="/assets/release-check.js?v=' + version + '" defer></script>\n</head>');
   }

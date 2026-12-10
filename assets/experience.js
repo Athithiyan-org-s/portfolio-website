@@ -1,6 +1,60 @@
 /* Theme choice is read before the first body paint. No third-party dependencies. */
 (() => {
   'use strict';
+  // Preserve deliberate anchor navigation and history traversal; reset only homepage reloads.
+  (function guardHomepageReload(win, doc, hist, perf) {
+  const isHome = win.location.pathname === '/' || win.location.pathname === '/athithiyan_portfolio.html';
+  const hasSection = () => !!win.location.hash && win.location.hash !== '#top';
+  const navigation = typeof perf?.getEntriesByType === 'function' ? perf.getEntriesByType('navigation')[0] : undefined;
+  const isReload = navigation ? navigation.type === 'reload' : perf?.navigation?.type === 1;
+  if (!isHome || hasSection() || !isReload) return;
+  const root = doc.documentElement;
+  const properties = ['scroll-behavior', 'overflow-anchor'];
+  const previous = properties.map(name => [name, root.style.getPropertyValue(name), root.style.getPropertyPriority(name)]);
+  let restoration;
+  try {
+    if ('scrollRestoration' in hist) {
+      restoration = hist.scrollRestoration;
+      hist.scrollRestoration = 'manual';
+    }
+  } catch (_) {}
+  root.style.setProperty('scroll-behavior', 'auto', 'important');
+  root.style.setProperty('overflow-anchor', 'none');
+  let active = true;
+  const interactionEvents = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
+  function cleanup() {
+    if (!active) return;
+    active = false;
+    for (const [name, value, priority] of previous) {
+      if (value) root.style.setProperty(name, value, priority);
+      else root.style.removeProperty(name);
+    }
+    try { if (restoration !== undefined) hist.scrollRestoration = restoration; } catch (_) {}
+    for (const type of interactionEvents) win.removeEventListener(type, interrupt, true);
+    win.removeEventListener('hashchange', cleanup);
+    win.removeEventListener('pagehide', cleanup);
+    win.removeEventListener('pageshow', onPageShow);
+  }
+  function interrupt(event) { if (event.isTrusted) cleanup(); }
+  function reset() {
+    if (!active || hasSection()) { cleanup(); return false; }
+    win.scrollTo(0, 0);
+    return true;
+  }
+  function onPageShow(event) {
+    if (event.persisted) { cleanup(); return; }
+    if (!reset()) return;
+    // Safari can restore scroll around pageshow; settle once more before returning control.
+    win.requestAnimationFrame(() => {
+      if (!reset()) return;
+      win.requestAnimationFrame(() => { if (reset()) cleanup(); });
+    });
+  }
+  for (const type of interactionEvents) win.addEventListener(type, interrupt, {capture: true, passive: true});
+  win.addEventListener('hashchange', cleanup);
+  win.addEventListener('pagehide', cleanup);
+  win.addEventListener('pageshow', onPageShow);
+})(window, document, window.history, window.performance);
   const root = document.documentElement;
   const storageKey = 'athithiyan-theme';
   function readTheme() {
