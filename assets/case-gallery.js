@@ -13,8 +13,13 @@
   const close = dialog.querySelector('[data-viewer-close]');
   let index = 0;
   let opener;
+  let remainingSources = [];
   function syncImage() {
     if (!image.complete) return;
+    if (!image.naturalWidth && remainingSources.length) {
+      image.src = remainingSources.shift();
+      return;
+    }
     image.hidden = image.naturalWidth === 0;
     status.hidden = !image.hidden;
     status.textContent = image.hidden ? 'The image could not load. Try opening the original file.' : '';
@@ -32,7 +37,10 @@
     image.hidden = true;
     status.hidden = false;
     status.textContent = 'Loading image…';
-    image.src = link.href;
+    const thumbnail = link.querySelector('img');
+    remainingSources = [...new Set([thumbnail?.getAttribute('src'), link.href, thumbnail?.dataset.alternateSrc]
+      .filter(Boolean).map(url => new URL(url, document.baseURI).href))];
+    image.src = remainingSources.shift() || link.href;
     syncImage();
   }
   links.forEach((link, i) => link.addEventListener('click', event => {

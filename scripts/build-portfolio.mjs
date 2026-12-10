@@ -50,6 +50,26 @@ function inlineStyles(html, relative, styles) {
   return result;
 }
 const styles = new Map(files.filter(file => /\.css$/i.test(file.relative)).map(file => [file.relative, file.bytes.toString('utf8')]));
+
+// Content-addressed image paths are immutable; original paths are retained for
+// older HTML, direct links, social previews and fallback recovery.
+const imageAssets = new Map(files.filter(file => /^assets\/[a-z0-9-]+\.(?:webp|png|svg)$/i.test(file.relative)).map(file => {
+  const digest = createHash('sha256').update(file.bytes).digest('hex').slice(0, 24);
+  return [file.relative, {url:'/assets/cache/' + digest + '/' + file.relative.split('/').pop(), bytes:file.bytes}];
+}));
+function versionImages(html, relative) {
+  return html.replace(/<img\b[^>]*>/gi, tag => {
+    const src = tag.match(/\bsrc="((?:\/|\.\/|\.\.\/)?assets\/[a-z0-9-]+\.(?:webp|png|svg))"/i);
+    if (!src) return tag; // The empty gallery viewer is filled by its own script.
+    const original = 'assets/' + src[1].split('/').pop();
+    const asset = imageAssets.get(original);
+    if (!asset) throw Error('Missing image ' + src[1] + ' in ' + relative);
+    const alternate = original.endsWith('.webp') ? imageAssets.get(original.replace(/\.webp$/, '.png')) : undefined;
+    return tag.replace(src[0], 'src="' + asset.url + '" data-original-src="/' + original + '"' +
+      (alternate ? ' data-alternate-src="' + alternate.url + '"' : ''));
+  });
+}
+
 const hash = createHash('sha256');
 hash.update(readFileSync('scripts/build-portfolio.mjs'));
 hash.update(readFileSync('vercel.json'));
@@ -67,12 +87,17 @@ for (const file of files) {
     throw Error('Unexpected Google verification content in ' + file.relative);
   }
   if (/\.html?$/i.test(file.relative) && !isGoogleVerification) {
-    const html = inlineStyles(bytes.toString('utf8'), file.relative, styles)
-      .replace('<script src="/assets/experience.js"></script>', '<script src="/assets/experience.js?v=' + version + '"></script>');
+    const html = versionImages(inlineStyles(bytes.toString('utf8'), file.relative, styles), file.relative)
+      .replace(/(<script src="(?:\/|\.\/|\.\.\/)?assets\/[a-z0-9-]+\.js)"/gi, '$1?v=' + version + '"');
     if (!/<\/head\s*>/i.test(html)) throw Error('Missing head in ' + file.relative);
     bytes = html.replace(/<\/head\s*>/i, '<meta name="portfolio-version" content="' + version + '">\n<script src="/assets/release-check.js?v=' + version + '" defer></script>\n</head>');
   }
   writeFileSync(target,bytes);
+}
+for (const asset of imageAssets.values()) {
+  const target = join(output, asset.url.slice(1));
+  mkdirSync(dirname(target), {recursive:true});
+  writeFileSync(target, asset.bytes);
 }
 writeFileSync(join(output,'portfolio-version.json'), JSON.stringify({version})+'\n');
 console.log('Built '+files.length+' portfolio files, release '+version);
