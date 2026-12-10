@@ -1,0 +1,216 @@
+"""Browser regression checks for the built portfolio; never targets production."""
+import json
+import threading
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGES = ["/", *["/case-studies/" + slug + ".html" for slug in
+    ("sliver-banking", "weather", "smart-home", "ecommerce")]]
+WIDTHS = [320, 375, 390, 768, 1024, 1440]
+class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.split("?")[0] == "/":
+            self.path = "/athithiyan_portfolio.html"
+        return super().do_GET()
+    def end_headers(self):
+        config = json.loads((ROOT / "vercel.json").read_text())
+        for header in next(entry["headers"] for entry in config["headers"] if entry["source"] == "/(.*)"):
+            self.send_header(header["key"], header["value"])
+        super().end_headers()
+    def log_message(self, *args):
+        pass
+
+def check(condition, detail):
+    if not condition:
+        raise AssertionError(detail)
+
+def browser_checks(engine, base):
+    browser = engine.launch()
+    results = []
+    errors = []
+    def run(name, fn):
+        try:
+            fn()
+            results.append(name)
+        except Exception as exc:
+            errors.append(name + ": " + str(exc))
+        finally:
+            for context in list(browser.contexts):
+                context.close()
+    def newpage(width=390, dark=False, js=True):
+        c = browser.new_context(viewport={"width": width, "height": 844},
+                                reduced_motion="reduce", java_script_enabled=js)
+        if dark:
+            c.add_init_script("localStorage.setItem('athithiyan-theme','dark')")
+        p = c.new_page()
+        p.set_default_timeout(8000)
+        return p
+    def visit(p, path="/"):
+        response = p.goto(base + path, wait_until="domcontentloaded")
+        check(response and response.status == 200, "page HTTP status")
+        check(p.locator("h1").count() == 1, "one main heading")
+    def layout(path, width, dark):
+        p = newpage(width, dark)
+        page_errors = []
+        p.on("pageerror", lambda error: page_errors.append(str(error)))
+        visit(p,path)
+        p.locator("h1").wait_for()
+        p.wait_for_function("document.documentElement.scrollWidth <= innerWidth + 2")
+        check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "horizontal overflow")
+        check(not page_errors, "JavaScript errors: " + str(page_errors))
+        check(p.locator("main").count() == 1, "main landmark")
+        check(p.locator("img[src]:not([alt])").count() == 0, "image alt missing")
+        check(p.evaluate("new Set([...document.querySelectorAll('[id]')].map(x=>x.id)).size === document.querySelectorAll('[id]').length"), "duplicate id")
+        check(p.evaluate("getComputedStyle(document.body).marginTop === '0px'"), "stylesheet not applied")
+        check(p.evaluate("document.documentElement.dataset.theme") == ("dark" if dark else "light"), "theme mismatch")
+    for path in PAGES:
+        for width in WIDTHS:
+            for dark in [False, True]:
+                run(f"layout {path} {width}px {'dark' if dark else 'light'}",
+                    lambda path=path,width=width,dark=dark: layout(path,width,dark))
+    def keyboard():
+        p=newpage()
+        visit(p)
+        p.keyboard.press("Tab")
+        check(p.evaluate("document.activeElement.classList.contains('skip')"), "skip link first")
+        check(p.evaluate("getComputedStyle(document.activeElement).outlineStyle !== 'none'"), "focus indicator")
+        p.keyboard.press("Enter")
+        check(p.evaluate("document.activeElement.id") == "main", "skip link target focus")
+        menu=p.locator("#menu-toggle")
+        menu.focus()
+        p.keyboard.press("Enter")
+        check(menu.get_attribute("aria-expanded")=="true", "keyboard opens mobile menu")
+        p.keyboard.press("Escape")
+        check(menu.get_attribute("aria-expanded")=="false" and p.evaluate("document.activeElement.id")=="menu-toggle","escape restores focus")
+        theme=p.get_by_role("button",name="Dark mode")
+        theme.focus()
+        p.keyboard.press("Space")
+        check(theme.get_attribute("aria-pressed")=="true", "theme keyboard state")
+        p.reload(wait_until="load")
+        check(p.evaluate("document.documentElement.dataset.theme")=="dark","theme survives reload")
+    run("keyboard navigation and theme persistence",keyboard)
+    def gallery():
+        p=newpage()
+        visit(p,PAGES[1])
+        link=p.locator(".gallery-link").first
+        link.focus()
+        p.keyboard.press("Enter")
+        d=p.locator("dialog[open]")
+        d.wait_for()
+        check(p.evaluate("document.activeElement.hasAttribute('data-viewer-close')"), "modal initial focus")
+        p.keyboard.press("ArrowRight")
+        check("2 of" in p.locator("#viewer-count").inner_text(),"gallery keyboard next")
+        p.keyboard.press("Escape")
+        d.wait_for(state="hidden")
+        check(p.evaluate("document.activeElement.matches('.gallery-link')"), "gallery focus return")
+    run("gallery keyboard and focus return",gallery)
+    def no_js():
+        p=newpage(js=False)
+        visit(p)
+        check(p.locator("#main-navigation").is_visible(), "no-JS links visible")
+        check(not p.locator("#copy-email").is_visible(), "no-JS copy control hidden")
+        check(p.locator("h1").is_visible(),"no-JS content visible")
+        visit(p,PAGES[1])
+        check(p.locator(".gallery-link").first.is_visible(),"native gallery link visible")
+    run("no JavaScript progressive enhancement",no_js)
+    def slow_images():
+        p=newpage()
+        def slow(route):
+            if route.request.resource_type == "image":
+                time.sleep(0.35)
+            route.continue_()
+        p.route("**/*",slow)
+        visit(p)
+        check(p.locator("h1").is_visible(),"heading while artwork delayed")
+        check(p.evaluate("getComputedStyle(document.body).marginTop === '0px'"),"styles while assets delayed")
+        p.locator(".hero-profile-image").wait_for()
+        p.wait_for_function("document.querySelector('.hero-profile-image').naturalWidth > 0")
+    run("delayed image responses",slow_images)
+    def primary_failure():
+        p=newpage()
+        p.route("**/assets/cache/**/athithiyan-profile.webp",lambda route:route.abort())
+        visit(p)
+        p.wait_for_function("document.querySelector('.hero-profile-image').dataset.assetState === 'loaded'")
+        check("/assets/athithiyan-profile.webp" in p.locator(".hero-profile-image").get_attribute("src"),"original retry")
+    run("primary CDN image failure recovers via original",primary_failure)
+    def all_failure(path, expected):
+        p=newpage()
+        p.route("**/*", lambda route: route.abort() if route.request.resource_type=="image" else route.continue_())
+        visit(p,path)
+        imgs=p.locator("img[src]")
+        for i in range(imgs.count()):
+            img=imgs.nth(i)
+            if img.is_visible():
+                img.scroll_into_view_if_needed()
+            p.wait_for_function("(i)=>document.querySelectorAll('img[src]')[i].dataset.assetState==='unavailable'",arg=i)
+        check(p.locator(".asset-unavailable:visible, .asset-fallback:visible").count()>=expected,"missing failure placeholders")
+        check(p.locator("h1").is_visible(),"page text still visible")
+        check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"),"failure layout overflow")
+    run("all homepage images fail",lambda:all_failure("/",2))
+    run("all case study images fail",lambda:all_failure(PAGES[1],3))
+    def alternate_failure():
+        p=newpage()
+        p.route("**/*sliver-bank-brand.webp",lambda route:route.abort())
+        visit(p,PAGES[1])
+        img=p.locator(".case-hero img").first
+        p.wait_for_function("document.querySelector('.case-hero img').dataset.assetState==='loaded'")
+        check(img.get_attribute("src").endswith(".png"),"PNG alternate not used")
+    run("WebP failure recovers via original PNG",alternate_failure)
+    def reduced_motion():
+        p=newpage()
+        visit(p)
+        check(p.evaluate("getComputedStyle(document.querySelector('.hero h1')).animationName === 'none'"),"hero reduced motion")
+    run("reduced motion",reduced_motion)
+    def reload():
+        def settled(p):
+            p.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))))")
+        def check_contact(p):
+            p.wait_for_function("""location.hash === '#contact' && scrollY > 100 &&
+                document.getElementById('contact').getBoundingClientRect().top < innerHeight &&
+                document.getElementById('contact').getBoundingClientRect().bottom > 0""")
+            check(p.locator("#contact").is_visible(), "contact section is visible")
+
+        p=newpage()
+        visit(p)
+        p.evaluate("scrollTo(0,document.body.scrollHeight)")
+        p.wait_for_function("scrollY > 100")
+        response = p.reload(wait_until="load")
+        check(response is not None and response.status == 200, "homepage reload HTTP status")
+        settled(p)
+        p.wait_for_function("scrollY <= 2")
+        check(p.evaluate("scrollY")<=2,"homepage refresh must reset")
+
+        # A same-document fragment navigation has no new HTTP response.
+        response = p.goto(base + "/#contact", wait_until="domcontentloaded")
+        check(response is None or response.status == 200, "same-document anchor navigation")
+        check_contact(p)
+        response = p.reload(wait_until="load")
+        check(response is not None and response.status == 200, "anchored reload HTTP status")
+        settled(p)
+        check_contact(p)
+
+        # A fresh deep link must still return an actual successful HTTP response.
+        fresh = newpage()
+        visit(fresh,"/#contact")
+        check_contact(fresh)
+    run("homepage refresh and anchor navigation",reload)
+    browser.close()
+    print(json.dumps({"engine":engine.name,"passed":len(results),"failed":len(errors),"errors":errors}),flush=True)
+    return len(errors)
+
+if __name__ == "__main__":
+    server=ThreadingHTTPServer(("127.0.0.1",0),partial(Handler,directory=str(ROOT/"dist")))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    base="http://127.0.0.1:"+str(server.server_port)
+    failures=0
+    try:
+        with sync_playwright() as p:
+            for engine in [p.chromium,p.firefox,p.webkit]:
+                failures+=browser_checks(engine,base)
+    finally:
+        server.shutdown()
+    raise SystemExit(bool(failures))
