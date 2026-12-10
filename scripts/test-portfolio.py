@@ -166,15 +166,37 @@ def browser_checks(engine, base):
         check(p.evaluate("getComputedStyle(document.querySelector('.hero h1')).animationName === 'none'"),"hero reduced motion")
     run("reduced motion",reduced_motion)
     def reload():
+        def settled(p):
+            p.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))))")
+        def check_contact(p):
+            p.wait_for_function("""location.hash === '#contact' && scrollY > 100 &&
+                document.getElementById('contact').getBoundingClientRect().top < innerHeight &&
+                document.getElementById('contact').getBoundingClientRect().bottom > 0""")
+            check(p.locator("#contact").is_visible(), "contact section is visible")
+
         p=newpage()
         visit(p)
         p.evaluate("scrollTo(0,document.body.scrollHeight)")
-        p.reload(wait_until="load")
+        p.wait_for_function("scrollY > 100")
+        response = p.reload(wait_until="load")
+        check(response is not None and response.status == 200, "homepage reload HTTP status")
+        settled(p)
         p.wait_for_function("scrollY <= 2")
         check(p.evaluate("scrollY")<=2,"homepage refresh must reset")
-        visit(p,"/#contact")
-        p.wait_for_function("scrollY > 100")
-        check(p.evaluate("location.hash")=="#contact","section deep link")
+
+        # A same-document fragment navigation has no new HTTP response.
+        response = p.goto(base + "/#contact", wait_until="domcontentloaded")
+        check(response is None or response.status == 200, "same-document anchor navigation")
+        check_contact(p)
+        response = p.reload(wait_until="load")
+        check(response is not None and response.status == 200, "anchored reload HTTP status")
+        settled(p)
+        check_contact(p)
+
+        # A fresh deep link must still return an actual successful HTTP response.
+        fresh = newpage()
+        visit(fresh,"/#contact")
+        check_contact(fresh)
     run("homepage refresh and anchor navigation",reload)
     browser.close()
     print(json.dumps({"engine":engine.name,"passed":len(results),"failed":len(errors),"errors":errors}),flush=True)
