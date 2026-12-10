@@ -225,3 +225,11 @@ h2{font-size:clamp(2.1rem,4.35vw,3.9rem);line-height:1.08;letter-spacing:-.04em}
 
 /* Long words must reflow when visitors increase their default text size. */
 main, footer { overflow-wrap: anywhere; }
+
+/* Image recovery only: successful image layouts are unchanged. */
+.asset-fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;color:var(--ink);background:var(--white);padding:20px;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+.asset-fallback[hidden]{display:none!important}
+.asset-fallback-portrait{width:100%;height:100%;border:1px solid var(--line);border-radius:var(--radius)}
+.asset-fallback-portrait strong{font:italic clamp(3rem,10vw,6rem)/1 var(--serif);color:var(--accent)}
+.asset-fallback-bank{position:absolute;inset:42px 16px;z-index:1;background:#fff;color:#252521}
+.asset-fallback-gallery{width:100%;height:100%;border-radius:8px}
