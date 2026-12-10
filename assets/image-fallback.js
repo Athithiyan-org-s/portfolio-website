@@ -52,6 +52,7 @@
       next = 1;
       image.dataset.assetState = 'retrying';
       // Keep the placeholder visible until the next image actually decodes.
+      image.loading = 'eager';
       image.src = urls[0];
     });
   }

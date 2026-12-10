@@ -1,0 +1,20 @@
+name: Portfolio browser regression
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [fix/portfolio-stability-phase-2]
+permissions:
+  contents: read
+jobs:
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node scripts/build-portfolio.mjs
+      - run: python -m pip install playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium firefox webkit
+      - run: python scripts/test-portfolio.py
