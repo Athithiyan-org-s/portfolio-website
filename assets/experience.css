@@ -1,0 +1,74 @@
+/* Portfolio motion, reading progress and optional dark appearance.
+   Existing content is visible and usable without JavaScript. */
+:root{--progress-color:#903e2c}
+.theme-toggle{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;background:var(--white);color:var(--ink);cursor:pointer;padding:10px}
+.theme-toggle svg{width:21px;height:21px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.theme-toggle:hover{color:var(--accent);border-color:var(--accent)}
+.nav>.theme-toggle{margin-left:auto}
+.case-header-inner>.theme-toggle{margin-left:auto}
+.nav{gap:clamp(10px,1.5vw,20px)}
+.nav>.brand,.case-header-inner>.brand{min-width:0}
+.nav>.nav-links{width:auto}
+.reading-progress{position:fixed;top:0;left:0;right:0;height:3px;background:transparent;pointer-events:none;z-index:40}
+.reading-progress>span{display:block;width:100%;height:100%;background:var(--progress-color);transform-origin:left center;transform:scaleX(0)}
+.pointer-halo{position:fixed;left:0;top:0;width:32px;height:32px;border:1.5px solid var(--accent);border-radius:50%;z-index:90;pointer-events:none;opacity:0;transform:translate3d(-100px,-100px,0);transition:opacity 120ms ease;box-sizing:border-box}
+.pointer-halo.is-active{opacity:.65}
+html.gallery-open .pointer-halo{display:none}
+@media(max-width:760px){
+  .nav{gap:8px;flex-wrap:wrap}
+  .nav>.brand{flex:1 1 105px;width:auto;max-width:none;white-space:normal}
+  .nav>.theme-toggle{margin-left:0}
+  .nav>.menu-toggle{flex:none;padding-inline:9px;gap:6px}
+  .nav>.nav-links{width:100%}
+  .case-header-inner{gap:8px}
+  .case-header-inner>.brand{max-width:none;white-space:normal;flex:1 1 100px}
+}
+@media screen{
+  html[data-theme="dark"]{color-scheme:dark;--paper:#201f1d;--white:#2b2926;--ink:#f3eee5;--muted:#c8c0b3;--line:#5e584f;--accent:#efb49e;--focus:#efb49e;--progress-color:#efb49e}
+  html[data-theme="dark"] .primary:hover,html[data-theme="dark"] .project-open:hover{color:var(--paper)}
+  html[data-theme="dark"] .primary:hover{background:var(--accent)}
+  html[data-theme="dark"] .menu-toggle:hover{background:#3b3833}
+  html[data-theme="dark"] .skill-tags span{border-color:var(--line)}
+  html[data-theme="dark"] .project:focus-within,html[data-theme="dark"] .project:hover{border-color:#b69584}
+  html[data-theme="dark"] .project-open{border-color:#a69d8f}
+  html[data-theme="dark"] .availability span{background:#8bcb9e}
+  html[data-theme="dark"] .identity-art.identity-portrait{background:radial-gradient(ellipse at 28% 25%,#484138 0%,#302d28 100%)}
+  html[data-theme="dark"] .identity-art:before{border-color:#6c6053}
+  html[data-theme="dark"] .gallery-thumbnail,html[data-theme="dark"] .viewer-stage{background:#39352f}
+  html[data-theme="dark"] .ecommerce-fallback{color:#31283c}
+  html[data-theme="dark"] .ecommerce-fallback .eyebrow,html[data-theme="dark"] .ecommerce-fallback a{color:#713b4a}
+  html[data-theme="dark"] .ecommerce-fallback a:focus-visible{outline-color:#713b4a}
+  html[data-theme="dark"] ::selection{background:#efb49e;color:#252521}
+}
+@keyframes portfolio-enter{from{transform:translateY(10px)}to{transform:translateY(0)}}
+@keyframes portfolio-card-enter{from{opacity:.86;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media screen and (prefers-reduced-motion:no-preference){
+  .hero>.hero-portrait,.hero h1,.case-hero h1,.case-hero>.project-visual{animation:portfolio-enter 480ms var(--ease) both}
+  .hero .intro,.hero .hero-actions,.case-hero .intro,.case-hero .hero-actions{animation:portfolio-enter 380ms var(--ease) 60ms both}
+  .project.reveal-in{animation:portfolio-card-enter 460ms var(--ease) both}
+  .project.reveal-in:nth-child(2n){animation-delay:85ms}
+  .project.reveal-in:nth-child(3){animation-delay:60ms}
+  .project.reveal-in:nth-child(4){animation-delay:145ms}
+  .primary,.project-open,.text-link,.nav-contact,.copy,.theme-toggle,.viewer-control,.case-toc a{transition:background-color .18s ease,color .18s ease,border-color .18s ease,transform .18s var(--ease)}
+  .primary>span,.text-link>span,.nav-contact>span,.project-open>.arrow{display:inline-block;transition:transform .2s var(--ease)}
+  .primary:active,.project-open:active,.theme-toggle:active,.copy:active,.viewer-control:active{transform:scale(.97)}
+  .project:focus-within,.hero-actions:focus-within,.case-hero .hero-actions:focus-within{animation:none}
+  @media(hover:hover) and (pointer:fine){
+    .primary:hover>span,.text-link:hover>span,.nav-contact:hover>span,.project-open:hover>.arrow{transform:translate(2px,-2px)}
+    .project .project-visual img{transition:scale 240ms var(--ease)}
+    .project:hover .project-visual img{scale:1.025}
+  }
+  @media(max-width:760px){.project.reveal-in:nth-child(n){animation-delay:0ms}}
+}
+/* Native cross-document transitions: no link interception, normal navigation fallback. */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation-duration:180ms}
+::view-transition-new(root){animation-duration:180ms}
+@media(prefers-reduced-motion:reduce){
+  @view-transition{navigation:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none!important}
+  .pointer-halo{display:none!important}
+  .primary:active,.project-open:active,.theme-toggle:active,.copy:active,.viewer-control:active{transform:none}
+}
+@media(pointer:coarse),(hover:none),(forced-colors:active){.pointer-halo{display:none!important}}
+@media print{.reading-progress,.pointer-halo,.theme-toggle{display:none!important}}
