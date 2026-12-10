@@ -18,6 +18,38 @@ function collect(directory, prefix = '') {
 }
 collect('.');
 if (!files.some(file => file.relative === 'athithiyan_portfolio.html') || !files.some(file => file.relative === 'assets/release-check.js')) throw Error('Required portfolio files missing');
+// Embed the original styles, in order, in every published HTML page so a failed
+// secondary CSS request cannot leave a successful page navigation unstyled.
+function inlineStyles(html, relative, styles) {
+  let count = 0;
+  const result = html.replace(/<link\b[^>]*>/gi, tag => {
+    if (!/\brel\s*=\s*(['"])stylesheet\1/i.test(tag)) return tag;
+    const match = /^<link\s+rel\s*=\s*(['"])stylesheet\1\s+href\s*=\s*(['"])([^'"]+)\2\s*\/?>$/i.exec(tag);
+    if (!match) throw Error('Unsupported stylesheet link in ' + relative + ': ' + tag);
+    const href = match[3];
+    if (!/^(?:\/|\.\/|\.\.\/)?assets\/[a-z0-9-]+\.css$/i.test(href)) {
+      throw Error('Unsupported stylesheet URL: ' + href);
+    }
+    const parts = href.startsWith('/') ? [] : relative.split('/').slice(0, -1);
+    for (const part of href.split('/')) {
+      if (!part || part === '.') continue;
+      if (part === '..') { if (!parts.length) throw Error('Invalid stylesheet path: ' + href); parts.pop(); }
+      else parts.push(part);
+    }
+    const path = parts.join('/');
+    if (!styles.has(path)) throw Error('Missing stylesheet ' + href + ' in ' + relative);
+    const css = styles.get(path);
+    // Only self-contained CSS can be safely inlined without rewriting relative resource URLs.
+    if (/<\/style\b|@import\b|@charset\b|url\s*\(/i.test(css)) {
+      throw Error('Stylesheet needs explicit inlining support: ' + path);
+    }
+    count++;
+    return '<style data-portfolio-css="' + path + '">\n' + css + '\n</style>';
+  });
+  if (!count) throw Error('No stylesheet found in ' + relative);
+  return result;
+}
+const styles = new Map(files.filter(file => /\.css$/i.test(file.relative)).map(file => [file.relative, file.bytes.toString('utf8')]));
 const hash = createHash('sha256');
 hash.update(readFileSync('scripts/build-portfolio.mjs'));
 hash.update(readFileSync('vercel.json'));
@@ -35,7 +67,7 @@ for (const file of files) {
     throw Error('Unexpected Google verification content in ' + file.relative);
   }
   if (/\.html?$/i.test(file.relative) && !isGoogleVerification) {
-    const html = bytes.toString('utf8');
+    const html = inlineStyles(bytes.toString('utf8'), file.relative, styles);
     if (!/<\/head\s*>/i.test(html)) throw Error('Missing head in ' + file.relative);
     bytes = html.replace(/<\/head\s*>/i, '<meta name="portfolio-version" content="' + version + '">\n<script src="/assets/release-check.js?v=' + version + '" defer></script>\n</head>');
   }
