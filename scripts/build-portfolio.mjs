@@ -50,6 +50,14 @@ function inlineStyles(html, relative, styles) {
   return result;
 }
 const styles = new Map(files.filter(file => /\.css$/i.test(file.relative)).map(file => [file.relative, file.bytes.toString('utf8')]));
+ // The early scroll/theme script must not depend on a second network request.
+ // Pin its exact bytes to a CSP hash; fail the build if that hash is stale.
+const earlyScript = files.find(file => file.relative === 'assets/experience.js')?.bytes.toString('utf8');
+if (!earlyScript || /<\/script\b/i.test(earlyScript)) throw Error('Invalid early experience script');
+const earlyHash = 'sha256-' + createHash('sha256').update(earlyScript, 'utf8').digest('base64');
+const csp = JSON.parse(readFileSync('vercel.json', 'utf8')).headers.flatMap(entry => entry.headers).find(header => header.key === 'Content-Security-Policy')?.value || '';
+if (!csp.split(';').some(directive => directive.trim().startsWith('script-src ') && directive.trim().split(/\s+/).includes("'" + earlyHash + "'"))) throw Error('Update the pinned experience script CSP hash before deploying: ' + earlyHash);
+
 const hash = createHash('sha256');
 hash.update(readFileSync('scripts/build-portfolio.mjs'));
 hash.update(readFileSync('vercel.json'));
@@ -68,7 +76,8 @@ for (const file of files) {
   }
   if (/\.html?$/i.test(file.relative) && !isGoogleVerification) {
     const html = inlineStyles(bytes.toString('utf8'), file.relative, styles)
-      .replace('<script src="/assets/experience.js"></script>', '<script src="/assets/experience.js?v=' + version + '"></script>');
+      .replace('<script src="/assets/experience.js"></script>', () => '<script data-portfolio-js="assets/experience.js">' + earlyScript + '</script>')
+      .replace(/<script src="((?:\/|\.\/|\.\.\/)?assets\/[a-z0-9-]+\.js)" defer><\/script>/g, (_, src) => '<script src="' + src + '?v=' + version + '" defer></script>');
     if (!/<\/head\s*>/i.test(html)) throw Error('Missing head in ' + file.relative);
     bytes = html.replace(/<\/head\s*>/i, '<meta name="portfolio-version" content="' + version + '">\n<script src="/assets/release-check.js?v=' + version + '" defer></script>\n</head>');
   }
