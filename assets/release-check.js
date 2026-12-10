@@ -32,6 +32,9 @@
       const doc = new DOMParser().parseFromString(await live.text(),'text/html');
       if (doc.querySelector('meta[name="portfolio-version"]')?.content !== version || document.hidden) return;
       if (Date.now() - lastInteraction < 15000 || document.querySelector('[aria-expanded="true"]') || window.getSelection()?.toString() || document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return;
+      // A background release check must not reset a reader's homepage scroll position.
+      const home = location.pathname === '/' || location.pathname === '/athithiyan_portfolio.html';
+      if (home && (Math.abs(window.scrollY) > 2 || (location.hash && location.hash !== '#top'))) return;
       // Avoid refresh loops if a browser or intermediate cache serves an older document.
       const key = 'portfolio-reload:' + location.pathname;
       try {
