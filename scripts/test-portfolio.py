@@ -17,7 +17,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.path = "/athithiyan_portfolio.html"
         return super().do_GET()
     def end_headers(self):
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        config = json.loads((ROOT / "vercel.json").read_text())
+        for header in next(entry["headers"] for entry in config["headers"] if entry["source"] == "/(.*)"):
+            self.send_header(header["key"], header["value"])
         super().end_headers()
     def log_message(self, *args):
         pass
@@ -145,7 +147,7 @@ def browser_checks(engine, base):
             if img.is_visible():
                 img.scroll_into_view_if_needed()
             p.wait_for_function("(i)=>document.querySelectorAll('img[src]')[i].dataset.assetState==='unavailable'",arg=i)
-        check(p.locator(".asset-unavailable:visible").count()>=expected,"missing failure placeholders")
+        check(p.locator(".asset-unavailable:visible, .asset-fallback:visible").count()>=expected,"missing failure placeholders")
         check(p.locator("h1").is_visible(),"page text still visible")
         check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"),"failure layout overflow")
     run("all homepage images fail",lambda:all_failure("/",2))
