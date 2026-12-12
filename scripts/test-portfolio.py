@@ -531,6 +531,54 @@ def browser_checks(engine, base):
         visit(p,PAGES[1])
         check(p.locator(".gallery-link").first.is_visible(),"native gallery link visible")
     run("no JavaScript progressive enhancement",no_js)
+    def consistent_project_thumbnails():
+        originals = {
+            "sliver-banking": ("sliver-bank-brand.webp", 710, 471),
+            "weather": ("weather-app-artwork.webp", 1024, 1024),
+            "smart-home": ("smart-home-artwork.webp", 1170, 725),
+            "ecommerce": ("ecommerce-luxe-screen.webp", 312, 705),
+            "hireflow": ("hireflow-dashboard.webp", 2048, 1456),
+            "interviewmate": ("interviewmate-home.webp", 780, 1688),
+            "resolveops": ("resolveops-overview.webp", 2048, 1365),
+        }
+        for width, dark in ((320, False), (390, True), (768, False), (1440, True)):
+            p = newpage(width, dark)
+            visit(p)
+            check(p.locator("#work .project-visual[data-motion-project]").count() == 7,
+                  "all seven original project visuals retained")
+            for slug, (filename, iw, ih) in originals.items():
+                stage = p.locator('#work .project-visual[data-motion-project="' + slug + '"]')
+                stage.evaluate("el => el.scrollIntoView({block:'center',behavior:'instant'})")
+                img = stage.locator('img[data-asset-state="loaded"]')
+                img.wait_for()
+                check(img.get_attribute("data-original-src") == "/assets/" + filename,
+                      "original image source retained: " + slug)
+                geometry = stage.evaluate("""el => {
+                    const i=el.querySelector('img'), r=el.getBoundingClientRect(), a=i.getBoundingClientRect();
+                    const s=getComputedStyle(i);
+                    return {width:i.naturalWidth,height:i.naturalHeight,fit:s.objectFit,
+                        ratio:r.width/r.height,top:a.top-r.top,bottom:r.bottom-a.bottom,
+                        left:a.left-r.left,right:r.right-a.right,
+                        flagship:el.parentElement.classList.contains('project--flagship'),
+                        labels:[...el.querySelectorAll('.visual-id,.visual-caption')].every(label=>{
+                            const b=label.getBoundingClientRect();
+                            return label.classList.contains('visual-id')?b.bottom<=a.top+1:b.top>=a.bottom-1;
+                        })};
+                }""")
+                check((geometry["width"],geometry["height"]) == (iw,ih),
+                      "original intrinsic image dimensions: " + slug)
+                check(geometry["fit"] == "contain", "no cropping: " + slug)
+                check(min(geometry["top"], geometry["bottom"]) >= 29 and
+                      min(geometry["left"], geometry["right"]) >= 11,
+                      "consistent thumbnail safe area: " + slug)
+                if not (geometry["flagship"] and width > 760):
+                    check(abs(geometry["ratio"] - (1.35 if width <= 420 else 1.55)) < .03,
+                          "consistent responsive thumbnail aspect ratio: " + slug)
+                check(geometry["labels"], "labels do not overlap the image safe area: " + slug)
+            check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"),
+                  "no thumbnail layout overflow")
+    run("consistent original project thumbnails across responsive widths", consistent_project_thumbnails)
+
     def slow_images():
         p=newpage()
         def slow(route):

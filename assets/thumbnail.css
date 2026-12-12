@@ -1,0 +1,38 @@
+/* A consistent, non-cropping display frame for the homepage project collection. */
+@media screen{
+  #work .project-grid .project-visual{
+    --thumbnail-gutter:clamp(12px,2vw,22px);
+    --thumbnail-band:clamp(30px,3vw,38px);
+    padding:0;min-width:0;
+  }
+  #work .project-grid .project-visual:before{display:none}
+  #work .project-grid .project:not(.project--flagship)>.project-visual{aspect-ratio:1.55}
+  #work .project-grid .project-visual>img:not([hidden]){
+    position:absolute;inset:0;margin:auto;transform:none;
+    width:calc(100% - 2 * var(--thumbnail-gutter))!important;
+    height:calc(100% - 2 * var(--thumbnail-band))!important;
+    max-width:none;max-height:none;min-width:0;min-height:0;
+    padding:0!important;object-fit:contain;object-position:center;
+    border:0;border-radius:0;box-shadow:none;
+  }
+  #work .project-grid :is([data-motion-project="ecommerce"],[data-motion-project="interviewmate"])>img:not([hidden]){
+    width:auto!important;max-width:calc(100% - 2 * var(--thumbnail-gutter));
+    border:1px solid rgba(37,37,33,.16);border-radius:8px;
+    box-shadow:0 4px 12px rgba(37,37,33,.12);
+  }
+  #work .project-grid .project-visual :is(.visual-id,.visual-caption){
+    z-index:2;max-width:calc(100% - 16px);font-size:.62rem;
+    line-height:1.3;letter-spacing:.06em;padding:4px 7px;
+    border:1px solid #d6cec0;border-radius:4px;
+    background:#fffdfa;color:#34312c!important;text-shadow:none;
+  }
+  #work .project-grid .visual-id{top:6px;left:8px}
+  #work .project-grid .visual-caption{bottom:6px;right:8px}
+}
+@media screen and (max-width:760px){
+  #work .project-grid .project--flagship>.project-visual{aspect-ratio:1.55}
+}
+@media screen and (max-width:420px){
+  #work .project-grid .project:not(.project--flagship)>.project-visual,
+  #work .project-grid .project--flagship>.project-visual{aspect-ratio:1.35}
+}
