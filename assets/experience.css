@@ -73,14 +73,27 @@ html.gallery-open .pointer-halo{display:none}
 @media(pointer:coarse),(hover:none),(forced-colors:active){.pointer-halo{display:none!important}}
 @media print{.reading-progress,.pointer-halo,.theme-toggle{display:none!important}}
 
-/* Short, non-blocking section-click feedback above the reading progress line. */
+/* Brief, native-inspired centered feedback; no interaction-blocking overlay. */
 .section-transition{display:none}
-@keyframes section-sweep{
-  0%{transform:translateX(-100%);opacity:.75}
-  35%{opacity:1}
-  100%{transform:translateX(255%);opacity:0}
+@keyframes section-pop{
+  0%{opacity:0;transform:scale(.9)}
+  20%,70%{opacity:1;transform:scale(1)}
+  100%{opacity:0;transform:scale(.97)}
 }
+@keyframes section-spinner-turn{to{transform:rotate(360deg)}}
 @media screen and (prefers-reduced-motion:no-preference){
-  .section-transition{display:block;position:fixed;top:0;left:0;right:0;height:4px;overflow:hidden;pointer-events:none;z-index:41}
-  .section-transition:before{content:'';display:block;width:40%;height:100%;border-radius:999px;background:var(--progress-color,#903e2c);animation:section-sweep 520ms ease-out both}
+  .section-transition{
+    display:grid;place-items:center;position:fixed;inset:0;margin:auto;
+    box-sizing:border-box;width:72px;height:72px;border:1px solid var(--line);
+    border-radius:22px;pointer-events:none;z-index:80;color:var(--ink);
+    background:var(--white);background:color-mix(in srgb,var(--white) 86%,transparent);
+    -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
+    box-shadow:0 8px 28px rgba(0,0,0,.16);animation:section-pop 600ms ease-in-out both;
+  }
+  .section-transition-spinner{
+    display:block;width:30px;height:30px;fill:none;stroke:currentColor;
+    stroke-width:2.6;stroke-linecap:round;transform-origin:50% 50%;
+    animation:section-spinner-turn 840ms steps(12,end) infinite;
+  }
 }
+@media(forced-colors:active){.section-transition{background:Canvas;border-color:CanvasText;color:CanvasText}}
