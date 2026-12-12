@@ -46,9 +46,9 @@ def browser_checks(engine, base):
         finally:
             for context in list(browser.contexts):
                 context.close()
-    def newpage(width=390, dark=False, js=True):
+    def newpage(width=390, dark=False, js=True, motion="reduce"):
         c = browser.new_context(viewport={"width": width, "height": 844},
-                                reduced_motion="reduce", java_script_enabled=js)
+                                reduced_motion=motion, java_script_enabled=js)
         if dark:
             c.add_init_script("localStorage.setItem('athithiyan-theme','dark')")
         p = c.new_page()
@@ -141,6 +141,90 @@ def browser_checks(engine, base):
         check(p.locator(".case-hero img").get_attribute("src").endswith(".png"),
               "original PNG fallback for new project")
     run("new project WebP fallback", new_project_fallback)
+    def watch_section_feedback(p):
+        p.evaluate("""() => {
+            window.sectionFeedback = [];
+            document.addEventListener('click', event => {
+                const link = event.target.closest('a[href]');
+                if (!link) return;
+                const bars = document.querySelectorAll('.section-transition');
+                const bar = bars[0];
+                window.sectionFeedback.push({
+                    count: bars.length,
+                    hidden: bar?.getAttribute('aria-hidden'),
+                    pointer: bar ? getComputedStyle(bar).pointerEvents : null,
+                    animation: bar ? getComputedStyle(bar, '::before').animationName : null,
+                    prevented: event.defaultPrevented
+                });
+            });
+        }""")
+    def check_section_feedback(p, hash_value):
+        p.wait_for_function("(hash) => location.hash === hash", arg=hash_value)
+        result = p.evaluate("window.sectionFeedback.slice(-1)[0]")
+        check(result and result["count"] == 1, "one decorative section indicator")
+        check(result["hidden"] == "true" and result["pointer"] == "none",
+              "feedback does not block interaction or assistive technology")
+        check(result["animation"] == "section-sweep", "section animation enabled")
+        check(not result["prevented"], "native navigation not intercepted")
+        p.locator(".section-transition").wait_for(state="detached", timeout=2500)
+        check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"),
+              "feedback does not cause overflow")
+    def section_click_desktop():
+        p = newpage(1440, motion="no-preference")
+        visit(p)
+        watch_section_feedback(p)
+        p.locator('.nav-links a[href="#work"]').click()
+        check_section_feedback(p, "#work")
+        p.locator('.nav-links a[href="#process"]').click()
+        check_section_feedback(p, "#process")
+    run("desktop section click feedback", section_click_desktop)
+
+    def section_click_mobile():
+        p = newpage(390, motion="no-preference")
+        visit(p)
+        watch_section_feedback(p)
+        p.locator("#menu-toggle").click()
+        p.locator('.nav-links a[href="#about"]').click()
+        check_section_feedback(p, "#about")
+        check(p.locator("#menu-toggle").get_attribute("aria-expanded") == "false",
+              "mobile menu still closes")
+        check(p.evaluate("document.activeElement.id") == "about",
+              "mobile section focus preserved")
+    run("mobile section click feedback and focus", section_click_mobile)
+
+    def section_click_case():
+        p = newpage(motion="no-preference")
+        visit(p, "/case-studies/hireflow.html")
+        watch_section_feedback(p)
+        p.locator('.case-toc a[href="#gallery"]').focus()
+        p.keyboard.press("Enter")
+        check_section_feedback(p, "#gallery")
+        p.evaluate("""() => {
+            document.querySelector('.case-toc a[href="#decisions"]').click();
+            document.querySelector('.case-toc a[href="#gallery"]').click();
+            document.querySelector('.case-toc a[href="#gallery"]').click();
+        }""")
+        check_section_feedback(p, "#gallery")
+        check(p.evaluate("window.sectionFeedback.slice(-3).every(event => event.count === 1)"),
+              "rapid and repeated clicks replace the indicator")
+    run("case study keyboard and repeated section feedback", section_click_case)
+
+    def section_click_reduced_motion():
+        p = newpage(1440)
+        visit(p)
+        p.locator('.nav-links a[href="#work"]').click()
+        p.wait_for_function("location.hash === '#work'")
+        check(p.locator(".section-transition").count() == 0, "no animation for reduced motion")
+    run("section navigation respects reduced motion", section_click_reduced_motion)
+
+    def section_click_no_js():
+        p = newpage(1440, js=False)
+        visit(p)
+        p.locator('.nav-links a[href="#work"]').click()
+        p.wait_for_url("**/#work")
+        check(p.locator(".section-transition").count() == 0, "native link works without JS")
+    run("section navigation works without JavaScript", section_click_no_js)
+
     def keyboard():
         p=newpage()
         visit(p)
