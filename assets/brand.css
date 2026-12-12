@@ -1,0 +1,4 @@
+/* One compact, font-independent signature for all portfolio pages. */
+.brand-mark svg{display:block;width:82%;height:82%;flex:none}
+.brand-mark .brand-accent{fill:var(--accent)}
+@media(forced-colors:active){.brand-mark .brand-accent{fill:currentColor}}
