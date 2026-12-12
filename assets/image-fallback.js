@@ -46,6 +46,8 @@
     if (image.complete) {
       if (image.naturalWidth) loaded();
       else failed();
+    } else {
+      image.dataset.assetState = 'loading';
     }
     retryOnReconnect.push(() => {
       if (image.dataset.assetState !== 'unavailable') return;
