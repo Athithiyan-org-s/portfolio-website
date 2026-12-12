@@ -242,3 +242,14 @@ main, footer { overflow-wrap: anywhere; }
   .contact a:focus,.contact button:focus{outline-color:#efb7a4}
   .gallery-link:focus{outline-offset:-4px}
 }
+
+/* Editorial hierarchy: one flagship, two featured projects, then earlier explorations. */
+.project-collection-heading{grid-column:1/-1;margin:16px 0 -5px;padding-top:22px;border-top:1px solid var(--line);font:600 .82rem/1.5 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.project--flagship h3{font-size:clamp(1.9rem,3.6vw,2.7rem)}
+@media screen and (min-width:761px){
+  .project-grid>.project--flagship{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr)}
+  .project--flagship>.project-visual{aspect-ratio:auto;min-height:clamp(270px,32vw,390px);border-bottom:0;border-right:1px solid var(--line)}
+  .project--flagship>.project-info{justify-content:center;padding:clamp(22px,3.5vw,42px)}
+  .project--flagship>.project-info>div{flex:0 1 auto}
+}
+@media print{.project--flagship{display:block!important}}
