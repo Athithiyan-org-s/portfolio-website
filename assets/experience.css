@@ -72,3 +72,15 @@ html.gallery-open .pointer-halo{display:none}
 }
 @media(pointer:coarse),(hover:none),(forced-colors:active){.pointer-halo{display:none!important}}
 @media print{.reading-progress,.pointer-halo,.theme-toggle{display:none!important}}
+
+/* Short, non-blocking section-click feedback above the reading progress line. */
+.section-transition{display:none}
+@keyframes section-sweep{
+  0%{transform:translateX(-100%);opacity:.75}
+  35%{opacity:1}
+  100%{transform:translateX(255%);opacity:0}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+  .section-transition{display:block;position:fixed;top:0;left:0;right:0;height:4px;overflow:hidden;pointer-events:none;z-index:41}
+  .section-transition:before{content:'';display:block;width:40%;height:100%;border-radius:999px;background:var(--progress-color,#903e2c);animation:section-sweep 520ms ease-out both}
+}
