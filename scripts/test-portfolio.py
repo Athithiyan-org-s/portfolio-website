@@ -451,6 +451,32 @@ def browser_checks(engine, base):
         d.wait_for(state="hidden")
         check(p.evaluate("document.activeElement.matches('.gallery-link')"), "gallery focus return")
     run("gallery keyboard and focus return",gallery)
+    def personal_brand():
+        # Verify the same accessible identity on every published portfolio page.
+        for i, path in enumerate(PAGES):
+            p = newpage(390 if i % 2 else 1440, dark=bool(i % 2))
+            visit(p, path)
+            brand = p.get_by_role("link", name="Athithiyan, home", exact=True)
+            check(brand.count() == 1 and brand.is_visible(), "accessible brand home link " + path)
+            mark = brand.locator(".brand-mark")
+            check(mark.get_attribute("aria-hidden") == "true", "decorative monogram hidden from assistive technology")
+            glyph = mark.locator("svg path").get_attribute("d")
+            favicon = p.request.get(base + "/favicon.svg")
+            check(favicon.ok and glyph and glyph in favicon.text(), "consistent header and browser-tab monogram " + path)
+            check(mark.locator("svg .brand-accent").count() == 1, "accent dot")
+            check("Clarity through design." in p.locator("footer").inner_text(), "consistent footer signature")
+            check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "no branding overflow")
+        p = newpage(320, js=False)
+        visit(p)
+        check(p.locator(".brand-mark svg").is_visible(), "monogram works without JavaScript")
+        check(p.locator("#hero-title em").inner_text() == "Clarity through design.", "new positioning statement")
+        intro = p.locator(".hero .intro").inner_text()
+        check(all(word in intro for word in ("mobile apps", "SaaS", "enterprise tools")), "clear project focus")
+        check(p.locator(".hero-actions a[href='#work']").is_visible(), "work CTA preserved")
+        check(p.locator(".hero-actions a[download]").is_visible(), "CV download preserved")
+        check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "small-screen brand layout")
+    run("consistent personal brand and focused homepage introduction", personal_brand)
+
     def no_js():
         p=newpage(js=False)
         visit(p)
