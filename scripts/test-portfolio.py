@@ -111,12 +111,13 @@ def browser_checks(engine, base):
                   cards.nth(2).locator('h3').inner_text() == 'InterviewMate',
                   "supporting featured projects follow")
             check(p.locator('.project--flagship').count() == 1, "one flagship")
-            check(p.locator('.project-collection-heading').inner_text() == 'More design explorations',
-                  "earlier work has a clear group label")
-            check(cards.first.locator('.project-index').inner_text().startswith('01 · Flagship'),
+            heading = p.locator('.project-collection-heading')
+            check(heading.is_visible() and heading.inner_text().strip().casefold() == 'more design explorations',
+                  "earlier work has a clear, visible group label")
+            check(cards.first.locator('.project-index').inner_text().strip().casefold().startswith('01 · flagship'),
                   "flagship numbering and label")
-            check(cards.nth(1).locator('.project-index').inner_text().startswith('02 · Featured') and
-                  cards.nth(2).locator('.project-index').inner_text().startswith('03 · Featured'),
+            check(cards.nth(1).locator('.project-index').inner_text().strip().casefold().startswith('02 · featured') and
+                  cards.nth(2).locator('.project-index').inner_text().strip().casefold().startswith('03 · featured'),
                   "featured numbering and labels")
             grid = p.locator('.project-grid').bounding_box()
             lead = cards.first.bounding_box()
