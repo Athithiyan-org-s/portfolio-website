@@ -464,7 +464,7 @@ def browser_checks(engine, base):
             favicon = p.request.get(base + "/favicon.svg")
             check(favicon.ok and glyph and glyph in favicon.text(), "consistent header and browser-tab monogram " + path)
             check(mark.locator("svg .brand-accent").count() == 1, "accent dot")
-            check("Clarity through design." in p.locator("footer").inner_text(), "consistent footer signature")
+            check("Clarity through design." in p.locator("footer.contact, footer.case-footer").inner_text(), "consistent footer signature")
             check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "no branding overflow")
         p = newpage(320, js=False)
         visit(p)
