@@ -149,11 +149,22 @@ def browser_checks(engine, base):
                 if (!link) return;
                 const bars = document.querySelectorAll('.section-transition');
                 const bar = bars[0];
+                const rect = bar?.getBoundingClientRect();
+                const spinner = bar?.querySelector('.section-transition-spinner');
                 window.sectionFeedback.push({
+                    dx: rect ? rect.x + rect.width / 2 - innerWidth / 2 : null,
+                    dy: rect ? rect.y + rect.height / 2 - innerHeight / 2 : null,
+                    width: rect?.width,
+                    height: rect?.height,
+                    radius: bar ? getComputedStyle(bar).borderRadius : null,
+                    color: bar ? getComputedStyle(bar).color : null,
+                    themeColor: getComputedStyle(document.documentElement).getPropertyValue('--ink').trim(),
+                    spokes: spinner?.querySelectorAll('line').length,
+                    spinnerAnimation: spinner ? getComputedStyle(spinner).animationName : null,
                     count: bars.length,
                     hidden: bar?.getAttribute('aria-hidden'),
                     pointer: bar ? getComputedStyle(bar).pointerEvents : null,
-                    animation: bar ? getComputedStyle(bar, '::before').animationName : null,
+                    animation: bar ? getComputedStyle(bar).animationName : null,
                     prevented: event.defaultPrevented
                 });
             });
@@ -164,7 +175,14 @@ def browser_checks(engine, base):
         check(result and result["count"] == 1, "one decorative section indicator")
         check(result["hidden"] == "true" and result["pointer"] == "none",
               "feedback does not block interaction or assistive technology")
-        check(result["animation"] == "section-sweep", "section animation enabled")
+        check(abs(result["dx"]) < 2 and abs(result["dy"]) < 2,
+              "loader is centered in the viewport")
+        check(50 <= result["width"] <= 80 and 50 <= result["height"] <= 80,
+              "compact loader does not cover the screen")
+        check(result["radius"] == "22px", "rounded loader panel")
+        check(result["spokes"] == 12 and result["spinnerAnimation"] == "section-spinner-turn",
+              "segmented activity spinner")
+        check(result["animation"] == "section-pop", "brief panel fade and scale")
         check(not result["prevented"], "native navigation not intercepted")
         p.locator(".section-transition").wait_for(state="detached", timeout=2500)
         check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"),
@@ -177,7 +195,29 @@ def browser_checks(engine, base):
         check_section_feedback(p, "#work")
         p.locator('.nav-links a[href="#process"]').click()
         check_section_feedback(p, "#process")
-    run("desktop section click feedback", section_click_desktop)
+    run("desktop centered section feedback", section_click_desktop)
+
+    def section_click_dark():
+        p = newpage(390, dark=True, motion="no-preference")
+        visit(p)
+        watch_section_feedback(p)
+        p.locator("#menu-toggle").click()
+        p.locator('.nav-links a[href="#about"]').click()
+        check_section_feedback(p, "#about")
+        result = p.evaluate("window.sectionFeedback.slice(-1)[0]")
+        check(result["color"] == "rgb(243, 238, 229)" and
+              result["themeColor"] == "#f3eee5", "spinner follows the dark theme")
+    run("centered section feedback in dark mode", section_click_dark)
+
+    def section_motion_change():
+        p = newpage(1440, motion="no-preference")
+        visit(p)
+        p.evaluate("document.querySelector('.nav-links a[href=\\\"#work\\\"]').click()")
+        p.locator(".section-transition").wait_for(state="attached")
+        p.emulate_media(reduced_motion="reduce")
+        p.locator(".section-transition").wait_for(state="detached", timeout=1500)
+        check(p.evaluate("location.hash") == "#work", "motion change preserves navigation")
+    run("active section feedback clears when reduced motion is enabled", section_motion_change)
 
     def section_click_mobile():
         p = newpage(390, motion="no-preference")
