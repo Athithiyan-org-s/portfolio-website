@@ -9,8 +9,13 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ["/", *["/case-studies/" + slug + ".html" for slug in
-    ("sliver-banking", "weather", "smart-home", "ecommerce")]]
+    ("sliver-banking", "weather", "smart-home", "ecommerce", "hireflow", "interviewmate", "resolveops")]]
 WIDTHS = [320, 375, 390, 768, 1024, 1440]
+NEW_PROJECT_ASSETS = {
+    "hireflow": [("hireflow-dashboard.png", 2048, 1456), ("hireflow-pipeline.png", 2048, 1456), ("hireflow-candidate-profile.png", 2048, 1456), ("hireflow-analytics.png", 2048, 1456)],
+    "interviewmate": [("interviewmate-home.png", 780, 1688), ("interviewmate-setup.png", 780, 1688), ("interviewmate-practice.png", 780, 1688), ("interviewmate-feedback.png", 780, 1688)],
+    "resolveops": [("resolveops-overview.png", 2048, 1365), ("resolveops-dependencies.png", 2048, 1365), ("resolveops-response-room.png", 2048, 1365), ("resolveops-mobile.png", 780, 1688)],
+}
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] == "/":
@@ -72,6 +77,70 @@ def browser_checks(engine, base):
             for dark in [False, True]:
                 run(f"layout {path} {width}px {'dark' if dark else 'light'}",
                     lambda path=path,width=width,dark=dark: layout(path,width,dark))
+    def project_collection():
+        p = newpage()
+        visit(p)
+        expected = ["/case-studies/" + slug + ".html" for slug in
+                    ("sliver-banking", "weather", "smart-home", "ecommerce",
+                     "hireflow", "interviewmate", "resolveops")]
+        actual = p.locator(".project-grid .project-open").evaluate_all(
+            "(links) => links.map(link => new URL(link.href).pathname)")
+        check(actual == expected, "all seven project cards in order")
+        sitemap = p.request.get(base + "/sitemap.xml")
+        check(sitemap.ok, "sitemap available")
+        for path in expected:
+            check(path in sitemap.text(), "missing sitemap path " + path)
+        for i, path in enumerate(expected):
+            visit(p, path)
+            prev = p.locator(".case-project-prev").evaluate("(a) => new URL(a.href).pathname")
+            nxt = p.locator(".case-project-next").evaluate("(a) => new URL(a.href).pathname")
+            check(prev == expected[(i-1) % len(expected)], "previous project " + path)
+            check(nxt == expected[(i+1) % len(expected)], "next project " + path)
+    run("seven project cards, sitemap and circular navigation", project_collection)
+
+    def new_project_gallery(slug, assets):
+        p = newpage()
+        visit(p, "/case-studies/" + slug + ".html")
+        links = p.locator(".gallery-link[data-gallery]")
+        check(links.count() == 4, "four original screenshots")
+        check(p.locator(".case-hero a[href*='figma.com']").count() == 3,
+              "three Figma links")
+        for i, (name, width, height) in enumerate(assets):
+            link = links.nth(i)
+            img = link.locator("img")
+            link.scroll_into_view_if_needed()
+            check(link.get_attribute("href").endswith("/assets/" + name), "original PNG link")
+            p.wait_for_function(
+                """(args) => { const im = document.querySelectorAll('.gallery-link img')[args[0]];
+                    return im.complete && im.naturalWidth === args[1] && im.naturalHeight === args[2]
+                        && im.dataset.assetState === 'loaded'; }""", arg=[i, width, height])
+            check(img.get_attribute("width") == str(width) and img.get_attribute("height") == str(height),
+                  "intrinsic dimensions")
+            check(p.request.get(base + "/assets/" + name).ok, "original PNG is served")
+        first = links.first
+        first.focus()
+        p.keyboard.press("Enter")
+        d = p.locator("dialog[open]")
+        d.wait_for()
+        p.wait_for_function("document.querySelector('#viewer-image').naturalWidth > 0")
+        check("1 of 4" in p.locator("#viewer-count").inner_text(), "first gallery image")
+        p.keyboard.press("ArrowRight")
+        check("2 of 4" in p.locator("#viewer-count").inner_text(), "next gallery image")
+        p.keyboard.press("Escape")
+        d.wait_for(state="hidden")
+        check(p.evaluate("document.activeElement.matches('.gallery-link')"), "gallery focus returns")
+    for slug, assets in NEW_PROJECT_ASSETS.items():
+        run("original gallery images and keyboard controls " + slug,
+            lambda slug=slug, assets=assets: new_project_gallery(slug, assets))
+
+    def new_project_fallback():
+        p = newpage()
+        p.route("**/*hireflow-dashboard.webp", lambda route: route.abort())
+        visit(p, "/case-studies/hireflow.html")
+        p.wait_for_function("document.querySelector('.case-hero img').dataset.assetState === 'loaded'")
+        check(p.locator(".case-hero img").get_attribute("src").endswith(".png"),
+              "original PNG fallback for new project")
+    run("new project WebP fallback", new_project_fallback)
     def keyboard():
         p=newpage()
         visit(p)
