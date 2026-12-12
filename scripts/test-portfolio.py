@@ -532,8 +532,10 @@ def browser_checks(engine, base):
         imgs=p.locator("img[src]")
         for i in range(imgs.count()):
             img=imgs.nth(i)
-            if img.is_visible():
-                img.scroll_into_view_if_needed()
+            # A rejected image can become hidden between is_visible() and
+            # Playwright's actionability wait. Scroll synchronously if pending;
+            # the actual unavailable state and visible fallbacks remain required.
+            img.evaluate("el => { if (!el.hidden) el.scrollIntoView({block:'center', behavior:'instant'}); }")
             p.wait_for_function("(i)=>document.querySelectorAll('img[src]')[i].dataset.assetState==='unavailable'",arg=i)
         check(p.locator(".asset-unavailable:visible, .asset-fallback:visible").count()>=expected,"missing failure placeholders")
         check(p.locator("h1").is_visible(),"page text still visible")
