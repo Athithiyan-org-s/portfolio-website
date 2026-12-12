@@ -267,14 +267,24 @@ def browser_checks(engine, base):
         check(p.locator(".section-transition").count() == 0, "native link works without JS")
     run("section navigation works without JavaScript", section_click_no_js)
 
+    def wait_observed(p, expression, timeout=8):
+        # Poll through Playwright's direct evaluation instead of injecting a string
+        # evaluator into the page. Keep the production Content Security Policy.
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if p.evaluate(expression):
+                return
+            p.wait_for_timeout(40)
+        raise AssertionError("Timed out observing browser state: " + expression)
+
     def motion_navigation():
         p = newpage(1440, motion="no-preference")
         visit(p)
         p.locator('.nav-links a[href="#about"]').click()
-        p.wait_for_function("location.hash === '#about' && document.querySelector('.nav-links a[href=\"#about\"]').getAttribute('aria-current') === 'location'")
+        wait_observed(p, "location.hash === '#about' && document.querySelector('.nav-links a[href=\"#about\"]').getAttribute('aria-current') === 'location'")
         check(p.locator('#main-navigation [aria-current="location"]').count() == 1,
               "only the visible section is marked current")
-        p.wait_for_function("""() => {
+        wait_observed(p, """() => {
             const bar = document.querySelector('.nav-section-indicator');
             const link = document.querySelector('#main-navigation [aria-current="location"]');
             if (!bar || !link) return false;
@@ -282,7 +292,7 @@ def browser_checks(engine, base):
             return Math.abs(a.left - b.left) < 2 && Math.abs(a.width - b.width) < 2;
         }""")
         p.evaluate("document.getElementById('process').scrollIntoView()")
-        p.wait_for_function("document.querySelector('.nav-links a[href=\"#process\"]').getAttribute('aria-current') === 'location'")
+        wait_observed(p, "document.querySelector('.nav-links a[href=\"#process\"]').getAttribute('aria-current') === 'location'")
         p.locator('#process h2.motion-reveal').wait_for()
     run("sliding navigation follows actual scroll and section headings reveal", motion_navigation)
 
@@ -292,14 +302,14 @@ def browser_checks(engine, base):
         menu = p.locator('#menu-toggle')
         menu.click()
         check(menu.get_attribute('aria-expanded') == 'true', "mobile menu opens")
-        p.wait_for_function("getComputedStyle(document.querySelector('.menu-line-middle')).opacity === '0'")
+        wait_observed(p, "getComputedStyle(document.querySelector('.menu-line-middle')).opacity === '0'")
         check(p.locator('.menu-line-top').evaluate("el => getComputedStyle(el).transform !== 'none'"), "hamburger morph")
         p.keyboard.press('Escape')
         check(menu.get_attribute('aria-expanded') == 'false', "Escape closes the menu")
         check(p.evaluate("document.activeElement.id") == 'menu-toggle', "menu focus returns")
         menu.click()
         p.locator('.nav-links a[href="#about"]').click()
-        p.wait_for_function("document.querySelector('.nav-links a[href=\"#about\"]').getAttribute('aria-current') === 'location'")
+        wait_observed(p, "document.querySelector('.nav-links a[href=\"#about\"]').getAttribute('aria-current') === 'location'")
         check(menu.get_attribute('aria-expanded') == 'false', "section click closes menu")
         check(p.evaluate("document.activeElement.id") == 'about', "section focus preserved")
         check(not p.locator('.nav-section-indicator').is_visible(), "desktop underline not over mobile menu")
@@ -309,13 +319,13 @@ def browser_checks(engine, base):
         p = newpage(1440, motion="no-preference")
         p.route('**/*hireflow-dashboard.webp', lambda route: route.continue_(url=route.request.url + '?motion-test-delay=1'))
         visit(p, '/case-studies/hireflow.html')
-        p.wait_for_function("""() => {
+        wait_observed(p, """() => {
             const panel = document.querySelector('.case-hero .project-visual');
             const img = panel.querySelector('img');
             return !img.complete && img.dataset.assetState === 'loading' &&
                 getComputedStyle(panel, '::after').animationName === 'motion-shimmer';
         }""")
-        p.wait_for_function("document.querySelector('.case-hero img').dataset.assetState === 'loaded'")
+        wait_observed(p, "document.querySelector('.case-hero img').dataset.assetState === 'loaded'")
         check(p.locator('.case-hero .project-visual').evaluate("el => getComputedStyle(el, '::after').animationName") == 'none',
               "shimmer stops when image is loaded")
     run("genuine pending screenshot shimmers and stops on load", motion_image_loading)
@@ -328,7 +338,7 @@ def browser_checks(engine, base):
         d = p.locator('dialog[open]')
         d.wait_for()
         check(d.evaluate("el => getComputedStyle(el).animationName") == 'motion-gallery-open', "gallery entrance motion")
-        p.wait_for_function("document.querySelector('#viewer-image').naturalWidth > 0 && !document.querySelector('#viewer-image').hidden")
+        wait_observed(p, "document.querySelector('#viewer-image').naturalWidth > 0 && !document.querySelector('#viewer-image').hidden")
         check(p.locator('#viewer-image').evaluate("el => getComputedStyle(el).animationName") == 'motion-gallery-image', "image reveal motion")
         p.keyboard.press('Escape')
         d.wait_for(state='hidden')
@@ -343,7 +353,7 @@ def browser_checks(engine, base):
             return [document.documentElement.dataset.theme, document.documentElement.classList.contains('motion-theme-switch')];
         }""")
         check(result == ['dark', True], "theme changes immediately with motion")
-        p.wait_for_function("!document.documentElement.classList.contains('motion-theme-switch')")
+        wait_observed(p, "!document.documentElement.classList.contains('motion-theme-switch')")
         p.reload(wait_until='load')
         check(p.evaluate("document.documentElement.dataset.theme") == 'dark', "theme persists")
         check(not p.evaluate("document.documentElement.classList.contains('motion-theme-switch')"), "no theme animation on reload")
@@ -357,12 +367,12 @@ def browser_checks(engine, base):
         visit(p)
         button = p.locator('#copy-email')
         button.click()
-        p.wait_for_function("document.querySelector('#copy-email').dataset.copyState === 'success'")
+        wait_observed(p, "document.querySelector('#copy-email').dataset.copyState === 'success'")
         check(button.locator('span[aria-hidden="true"]').inner_text() == chr(10003), "successful copy displays checkmark")
         check(button.locator('span[aria-hidden="true"]').evaluate("el => getComputedStyle(el).animationName") == 'motion-check', "checkmark motion")
         p.evaluate("window.motionCopyFails = true")
         button.click()
-        p.wait_for_function("document.querySelector('#copy-email').dataset.copyState === 'failure'")
+        wait_observed(p, "document.querySelector('#copy-email').dataset.copyState === 'failure'")
         check(p.locator('#copy-label').inner_text() == 'Copy email', "failed copy does not claim success")
         check(button.locator('span[aria-hidden="true"]').evaluate("el => getComputedStyle(el).animationName") == 'none', "no false success animation")
     run("copy email animates only after actual success", motion_copy)
@@ -393,7 +403,7 @@ def browser_checks(engine, base):
         p = newpage(1440, motion="reduce")
         visit(p)
         p.locator('.nav-links a[href="#work"]').click()
-        p.wait_for_function("document.querySelector('.nav-links a[href=\"#work\"]').getAttribute('aria-current') === 'location'")
+        wait_observed(p, "document.querySelector('.nav-links a[href=\"#work\"]').getAttribute('aria-current') === 'location'")
         check(p.locator('.nav-section-indicator').evaluate("el => getComputedStyle(el).transitionDuration") == '0s', "static scroll indicator")
         check(p.locator('#work h2').evaluate("el => getComputedStyle(el).animationName") == 'none', "no text reveal motion")
         check(p.locator('.project-visual[data-motion-project]').first.evaluate("el => !getComputedStyle(el).viewTransitionName || getComputedStyle(el).viewTransitionName === 'none'"), "shared transition disabled")
