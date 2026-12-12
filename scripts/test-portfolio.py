@@ -83,8 +83,8 @@ def browser_checks(engine, base):
         p = newpage()
         visit(p)
         expected = ["/case-studies/" + slug + ".html" for slug in
-                    ("sliver-banking", "weather", "smart-home", "ecommerce",
-                     "hireflow", "interviewmate", "resolveops")]
+                    ("resolveops", "hireflow", "interviewmate", "sliver-banking",
+                     "weather", "smart-home", "ecommerce")]
         actual = p.locator(".project-grid .project-open").evaluate_all(
             "(links) => links.map(link => new URL(link.href).pathname)")
         check(actual == expected, "all seven project cards in order")
@@ -99,6 +99,51 @@ def browser_checks(engine, base):
             check(prev == expected[(i-1) % len(expected)], "previous project " + path)
             check(nxt == expected[(i+1) % len(expected)], "next project " + path)
     run("seven project cards, sitemap and circular navigation", project_collection)
+
+    def featured_project_hierarchy():
+        for width in (390, 768, 1440):
+            p = newpage(width)
+            visit(p)
+            cards = p.locator('.project-grid > article.project')
+            check(cards.count() == 7, "all seven original projects retained")
+            check(cards.first.locator('h3').inner_text() == 'ResolveOps', "flagship comes first")
+            check(cards.nth(1).locator('h3').inner_text() == 'HireFlow' and
+                  cards.nth(2).locator('h3').inner_text() == 'InterviewMate',
+                  "supporting featured projects follow")
+            check(p.locator('.project--flagship').count() == 1, "one flagship")
+            heading = p.locator('.project-collection-heading')
+            check(heading.is_visible() and heading.inner_text().strip().casefold() == 'more design explorations',
+                  "earlier work has a clear, visible group label")
+            check(cards.first.locator('.project-index').inner_text().strip().casefold().startswith('01 · flagship'),
+                  "flagship numbering and label")
+            check(cards.nth(1).locator('.project-index').inner_text().strip().casefold().startswith('02 · featured') and
+                  cards.nth(2).locator('.project-index').inner_text().strip().casefold().startswith('03 · featured'),
+                  "featured numbering and labels")
+            grid = p.locator('.project-grid').bounding_box()
+            lead = cards.first.bounding_box()
+            other = cards.nth(1).bounding_box()
+            check(abs(grid['width'] - lead['width']) < 3, "flagship fills collection width")
+            check(lead['y'] < other['y'], "flagship appears above other cards")
+            if width >= 761:
+                check(other['width'] < lead['width'] * .6, "desktop hierarchy has two supporting columns")
+                check(cards.first.evaluate("el => getComputedStyle(el).display") == 'grid',
+                      "desktop flagship uses a balanced image/text layout")
+            else:
+                check(abs(other['width'] - lead['width']) < 3, "mobile cards use full width")
+            check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"),
+                  "featured layout does not overflow")
+        p = newpage()
+        visit(p)
+        for i in range(7):
+            card = p.locator('.project-grid > article.project').nth(i)
+            label = card.locator('.project-index').inner_text()
+            check(label.startswith(str(i+1).zfill(2)), "ordered project numbering")
+            href = card.locator('.project-open').get_attribute('href')
+            detail = newpage()
+            visit(detail, '/' + href.removeprefix('./'))
+            check(detail.locator('.case-hero .eyebrow').first.inner_text().startswith(str(i+1).zfill(2) + ' /'),
+                  "case study numbering agrees with homepage")
+    run("featured project hierarchy across mobile tablet and desktop", featured_project_hierarchy)
 
     def new_project_gallery(slug, assets):
         p = newpage()
@@ -451,6 +496,32 @@ def browser_checks(engine, base):
         d.wait_for(state="hidden")
         check(p.evaluate("document.activeElement.matches('.gallery-link')"), "gallery focus return")
     run("gallery keyboard and focus return",gallery)
+    def personal_brand():
+        # Verify the same accessible identity on every published portfolio page.
+        for i, path in enumerate(PAGES):
+            p = newpage(390 if i % 2 else 1440, dark=bool(i % 2))
+            visit(p, path)
+            brand = p.get_by_role("link", name="Athithiyan, home", exact=True)
+            check(brand.count() == 1 and brand.is_visible(), "accessible brand home link " + path)
+            mark = brand.locator(".brand-mark")
+            check(mark.get_attribute("aria-hidden") == "true", "decorative monogram hidden from assistive technology")
+            glyph = mark.locator("svg path").get_attribute("d")
+            favicon = p.request.get(base + "/favicon.svg")
+            check(favicon.ok and glyph and glyph in favicon.text(), "consistent header and browser-tab monogram " + path)
+            check(mark.locator("svg .brand-accent").count() == 1, "accent dot")
+            check("Clarity through design." in p.locator("footer.contact, footer.case-footer").inner_text(), "consistent footer signature")
+            check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "no branding overflow")
+        p = newpage(320, js=False)
+        visit(p)
+        check(p.locator(".brand-mark svg").is_visible(), "monogram works without JavaScript")
+        check(p.locator("#hero-title em").inner_text() == "Clarity through design.", "new positioning statement")
+        intro = p.locator(".hero .intro").inner_text()
+        check(all(word in intro for word in ("mobile apps", "SaaS", "enterprise tools")), "clear project focus")
+        check(p.locator(".hero-actions a[href='#work']").is_visible(), "work CTA preserved")
+        check(p.locator(".hero-actions a[download]").is_visible(), "CV download preserved")
+        check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"), "small-screen brand layout")
+    run("consistent personal brand and focused homepage introduction", personal_brand)
+
     def no_js():
         p=newpage(js=False)
         visit(p)
@@ -535,8 +606,10 @@ def browser_checks(engine, base):
         imgs=p.locator("img[src]")
         for i in range(imgs.count()):
             img=imgs.nth(i)
-            if img.is_visible():
-                img.scroll_into_view_if_needed()
+            # A rejected image can become hidden between is_visible() and
+            # Playwright's actionability wait. Scroll synchronously if pending;
+            # the actual unavailable state and visible fallbacks remain required.
+            img.evaluate("el => { if (!el.hidden) el.scrollIntoView({block:'center', behavior:'instant'}); }")
             p.wait_for_function("(i)=>document.querySelectorAll('img[src]')[i].dataset.assetState==='unavailable'",arg=i)
         check(p.locator(".asset-unavailable:visible, .asset-fallback:visible").count()>=expected,"missing failure placeholders")
         check(p.locator("h1").is_visible(),"page text still visible")
