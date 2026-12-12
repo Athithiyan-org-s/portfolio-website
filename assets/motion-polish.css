@@ -1,0 +1,64 @@
+/* Consistent, progressive motion. Content is visible and links work without scripts. */
+.nav-section-indicator{display:none;position:absolute;left:0;bottom:2px;height:2px;border-radius:2px;background:var(--accent);pointer-events:none;opacity:0}
+@media screen and (min-width:761px){
+  #main-navigation{position:relative}
+  .nav-section-indicator{display:block}
+  .nav-section-indicator.is-visible{opacity:1}
+}
+#main-navigation a[aria-current="location"]{color:var(--accent)}
+#main-navigation a.nav-contact[aria-current="location"]:hover{color:var(--white)}
+@media screen and (max-width:760px){
+  #main-navigation a[aria-current="location"]{box-shadow:inset 3px 0 var(--accent)}
+}
+.menu-toggle .menu-line-top{transform-origin:12px 6px}
+.menu-toggle .menu-line-bottom{transform-origin:12px 18px}
+.menu-toggle[aria-expanded="true"] .menu-line-top{transform:translateY(6px) rotate(45deg)}
+.menu-toggle[aria-expanded="true"] .menu-line-middle{opacity:0}
+.menu-toggle[aria-expanded="true"] .menu-line-bottom{transform:translateY(-6px) rotate(-45deg)}
+.gallery-thumbnail{position:relative}
+/* Only actual, visible pending images receive a placeholder; error fallbacks stay visible. */
+:is(.project-visual,.gallery-thumbnail).motion-image-in-view:has(>img:not([hidden]):is([data-asset-state="loading"],[data-asset-state="retrying"]))::after{
+  content:'';position:absolute;inset:0;pointer-events:none;background:rgba(128,128,128,.12);z-index:0
+}
+#copy-email[data-copy-state="success"] > span:first-child{display:inline-block}
+@keyframes motion-menu-in{from{opacity:.88;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes motion-text-in{from{opacity:.85;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes motion-gallery-open{from{opacity:.9;scale:.975}to{opacity:1;scale:1}}
+@keyframes motion-gallery-image{from{opacity:.85;scale:.98}to{opacity:1;scale:1}}
+@keyframes motion-shimmer{from{background-position:180% 0}to{background-position:-80% 0}}
+@keyframes motion-check{0%{transform:scale(.7)}60%{transform:scale(1.16)}100%{transform:scale(1)}}
+@media screen and (prefers-reduced-motion:no-preference){
+  .nav-section-indicator{transition:transform 260ms var(--ease),width 260ms var(--ease),opacity 160ms ease}
+  .menu-toggle svg path{transition:transform 210ms var(--ease),opacity 140ms ease}
+  @media(max-width:760px){.nav-enhanced #main-navigation:not([hidden]){animation:motion-menu-in 180ms var(--ease) both}}
+  .motion-reveal{animation:motion-text-in 340ms var(--ease) both}
+  .section-head > p.motion-reveal{animation-delay:65ms}
+  .motion-reveal:focus,.motion-reveal:focus-within{animation:none}
+  .primary,.project-open,.theme-toggle,.menu-toggle,.copy,.viewer-control{transition:background-color 180ms ease,color 180ms ease,border-color 180ms ease,transform 220ms cubic-bezier(.2,.8,.3,1.15)}
+  .primary:active,.project-open:active,.theme-toggle:active,.menu-toggle:active,.copy:active,.viewer-control:active{transform:scale(.965)}
+  @media(hover:hover) and (pointer:fine){
+    .project{transition:translate 240ms var(--ease),box-shadow 240ms var(--ease),border-color 180ms ease}
+    .project:hover{translate:0 -3px;box-shadow:0 12px 26px rgba(37,37,33,.09)}
+  }
+  :is(.project-visual,.gallery-thumbnail).motion-image-in-view:has(>img:not([hidden]):is([data-asset-state="loading"],[data-asset-state="retrying"]))::after{
+    background:linear-gradient(105deg,rgba(128,128,128,.12) 20%,rgba(255,255,255,.28) 45%,rgba(128,128,128,.12) 70%);
+    background-size:220% 100%;animation:motion-shimmer 1050ms linear 2
+  }
+  .case-image-viewer[open]{animation:motion-gallery-open 230ms var(--ease) both}
+  .case-image-viewer[open] .viewer-stage img:not([hidden]){animation:motion-gallery-image 220ms var(--ease) both}
+  #copy-email[data-copy-state="success"] > span:first-child{animation:motion-check 260ms var(--ease) both}
+  html.motion-theme-switch :is(body,.site-header,.case-header,.project,.case-image-viewer,.theme-toggle,.nav-links,.case-notice){transition:background-color 220ms ease,color 220ms ease,border-color 220ms ease}
+  /* Matching names allow native cross-document shared elements without intercepting clicks. */
+  @supports (view-transition-name: project-hireflow){
+    [data-motion-project="sliver-banking"]{view-transition-name:project-sliver-banking}
+    [data-motion-project="weather"]{view-transition-name:project-weather}
+    [data-motion-project="smart-home"]{view-transition-name:project-smart-home}
+    [data-motion-project="ecommerce"]{view-transition-name:project-ecommerce}
+    [data-motion-project="hireflow"]{view-transition-name:project-hireflow}
+    [data-motion-project="interviewmate"]{view-transition-name:project-interviewmate}
+    [data-motion-project="resolveops"]{view-transition-name:project-resolveops}
+    ::view-transition-group(*){animation-duration:360ms;animation-timing-function:cubic-bezier(.2,.75,.25,1)}
+    ::view-transition-group(root){animation-duration:180ms}
+  }
+}
+@media print{.nav-section-indicator{display:none!important}}
