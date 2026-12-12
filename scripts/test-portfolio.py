@@ -83,8 +83,8 @@ def browser_checks(engine, base):
         p = newpage()
         visit(p)
         expected = ["/case-studies/" + slug + ".html" for slug in
-                    ("sliver-banking", "weather", "smart-home", "ecommerce",
-                     "hireflow", "interviewmate", "resolveops")]
+                    ("resolveops", "hireflow", "interviewmate", "sliver-banking",
+                     "weather", "smart-home", "ecommerce")]
         actual = p.locator(".project-grid .project-open").evaluate_all(
             "(links) => links.map(link => new URL(link.href).pathname)")
         check(actual == expected, "all seven project cards in order")
@@ -99,6 +99,50 @@ def browser_checks(engine, base):
             check(prev == expected[(i-1) % len(expected)], "previous project " + path)
             check(nxt == expected[(i+1) % len(expected)], "next project " + path)
     run("seven project cards, sitemap and circular navigation", project_collection)
+
+    def featured_project_hierarchy():
+        for width in (390, 768, 1440):
+            p = newpage(width)
+            visit(p)
+            cards = p.locator('.project-grid > article.project')
+            check(cards.count() == 7, "all seven original projects retained")
+            check(cards.first.locator('h3').inner_text() == 'ResolveOps', "flagship comes first")
+            check(cards.nth(1).locator('h3').inner_text() == 'HireFlow' and
+                  cards.nth(2).locator('h3').inner_text() == 'InterviewMate',
+                  "supporting featured projects follow")
+            check(p.locator('.project--flagship').count() == 1, "one flagship")
+            check(p.locator('.project-collection-heading').inner_text() == 'More design explorations',
+                  "earlier work has a clear group label")
+            check(cards.first.locator('.project-index').inner_text().startswith('01 · Flagship'),
+                  "flagship numbering and label")
+            check(cards.nth(1).locator('.project-index').inner_text().startswith('02 · Featured') and
+                  cards.nth(2).locator('.project-index').inner_text().startswith('03 · Featured'),
+                  "featured numbering and labels")
+            grid = p.locator('.project-grid').bounding_box()
+            lead = cards.first.bounding_box()
+            other = cards.nth(1).bounding_box()
+            check(abs(grid['width'] - lead['width']) < 3, "flagship fills collection width")
+            check(lead['y'] < other['y'], "flagship appears above other cards")
+            if width >= 761:
+                check(other['width'] < lead['width'] * .6, "desktop hierarchy has two supporting columns")
+                check(cards.first.evaluate("el => getComputedStyle(el).display") == 'grid',
+                      "desktop flagship uses a balanced image/text layout")
+            else:
+                check(abs(other['width'] - lead['width']) < 3, "mobile cards use full width")
+            check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"),
+                  "featured layout does not overflow")
+        p = newpage()
+        visit(p)
+        for i in range(7):
+            card = p.locator('.project-grid > article.project').nth(i)
+            label = card.locator('.project-index').inner_text()
+            check(label.startswith(str(i+1).zfill(2)), "ordered project numbering")
+            href = card.locator('.project-open').get_attribute('href')
+            detail = newpage()
+            visit(detail, '/' + href.removeprefix('./'))
+            check(detail.locator('.case-hero .eyebrow').first.inner_text().startswith(str(i+1).zfill(2) + ' /'),
+                  "case study numbering agrees with homepage")
+    run("featured project hierarchy across mobile tablet and desktop", featured_project_hierarchy)
 
     def new_project_gallery(slug, assets):
         p = newpage()
