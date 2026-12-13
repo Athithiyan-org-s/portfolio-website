@@ -169,6 +169,142 @@ def browser_checks(engine, base):
             p.close()
     run("branded accessible image fallbacks across every page", clean_image_fallbacks)
 
+    def recruiter_content_and_evidence():
+        p = newpage()
+        visit(p)
+        cards = p.locator(".project-grid > article.project")
+        check(cards.count() == 7, "all seven project cards remain")
+        expected = [
+            ("ResolveOps", "4 weeks", "128 reachable frames"),
+            ("HireFlow", "2 weeks", "200 prototype actions"),
+            ("InterviewMate", "3 weeks", "51/51 modeled checks"),
+        ]
+        for i, (name, duration, evidence) in enumerate(expected):
+            card = cards.nth(i)
+            check(card.locator("h3").inner_text().strip() == name, "featured project order " + name)
+            meta = card.locator(".project-meta").inner_text()
+            check("Role:" in meta and "Platform:" in meta and duration in meta,
+                  "role, platform and documented duration on " + name)
+            check(evidence in card.locator(".project-evidence").inner_text(),
+                  "documented prototype evidence on " + name)
+            check(card.locator(".project-visual .visual-id, .project-visual .visual-caption").count() == 0,
+                  "featured card has no repeated image labels " + name)
+        descriptions = [cards.nth(i).locator(".project-description").inner_text() for i in range(3)]
+        check("service alerts" in descriptions[0].lower() and "response ownership" in descriptions[0].lower(),
+              "ResolveOps description states the incident coordination problem and response")
+        check("candidate progress" in descriptions[1].lower() and "hiring pipeline" in descriptions[1].lower(),
+              "HireFlow description states the recruitment tracking problem and solution")
+        check("at their own pace" in descriptions[2].lower() and "structured feedback" in descriptions[2].lower(),
+              "InterviewMate description states the practice problem and solution")
+        for i in range(3, 7):
+            check(cards.nth(i).locator(".project-meta").count() == 1,
+                  "role and scope metadata on earlier project " + str(i + 1))
+        note = p.locator(".project-note").inner_text()
+        check("case study" in note.lower() and "Figma" in note,
+              "project note explains on-site case studies and Figma links")
+        check(all(term in note for term in ("128 reachable frames", "200 prototype actions", "51/51 modeled checks")),
+              "project note summarizes recorded prototype evidence")
+        check("no measured business outcomes are claimed" not in note.lower(),
+              "work section no longer leads with an apologetic disclaimer")
+    run("recruiter project storytelling, metadata and evidence", recruiter_content_and_evidence)
+
+    def recruiter_about_and_certification():
+        p = newpage()
+        visit(p)
+        check(p.locator("#about img").count() == 0, "about section does not repeat the hero portrait")
+        check(p.locator("#about .about-stamp").count() == 1, "about section keeps a typographic identity mark")
+        about = p.locator("#about").inner_text().lower()
+        check(not any(term in about for term in
+                      ("leadership", "time management", "self-motivation", "adaptability")),
+              "generic unsupported soft-skill list removed")
+        tools = p.locator("#about .skill-group").nth(1).inner_text()
+        check(tools.index("Figma") < tools.index("Adobe XD") < tools.index("Google Stitch"),
+              "Figma leads and Google Stitch is clearly identified")
+        check("AI-assisted UI design" in tools, "Stitch purpose is explained")
+        certificate = p.locator("#career .certificate-copy").inner_text().lower()
+        check("applied the coursework" in certificate and "independent" in certificate,
+              "certification describes practical application")
+        check(not any(term in certificate for term in
+                      ("user research", "wireframing", "prototyping", "usability principles")),
+              "certification no longer repeats the About methods list")
+        check(p.locator("#career .entry").first.locator(".entry-type").inner_text().strip() == "2024–2026",
+              "MCA dates remain unchanged until graduation status is confirmed")
+    run("about section, tool clarity and practical certification takeaway", recruiter_about_and_certification)
+
+    def recruiter_link_semantics_and_visual_copy():
+        for path in PAGES:
+            p = newpage()
+            visit(p, path)
+            links = p.locator("a").evaluate_all("""els => els.map(a => ({
+                href: a.getAttribute('href') || '',
+                target: a.getAttribute('target') || '',
+                text: a.textContent || '',
+                label: a.getAttribute('aria-label') || ''
+            }))""")
+            for link in links:
+                if "↗" in link["text"] or "↗" in link["label"]:
+                    check(link["target"] == "_blank",
+                          "external/new-tab arrow semantics on " + path + " " + link["href"])
+            images = p.locator("img[alt]").evaluate_all(
+                "els => els.map(el => el.getAttribute('alt').toLowerCase())")
+            check(not any("artwork showing" in alt or "original ui screenshot" in alt
+                          or "supplied project visuals" in alt for alt in images),
+                  "natural descriptive image alternatives on " + path)
+            captions = p.locator(".visual-caption").all_inner_texts()
+            check(not any(label.strip().lower() in
+                          ("original ui screenshot", "original project artwork", "original branding",
+                           "supplied project visuals") for label in captions),
+                  "no generic image caption copy on " + path)
+        p = newpage()
+        visit(p)
+        check("↗" not in p.locator(".nav-contact").inner_text(),
+              "same-page Let's talk link does not use external-link arrow")
+        for href in ("https://www.linkedin.com/in/b-s-athithiyan-a22630201",
+                     "https://github.com/Athithiyan-org-s/portfolio-website"):
+            link = p.locator('a[href="' + href + '"]')
+            check(link.get_attribute("target") == "_blank" and
+                  link.get_attribute("rel") and "noopener" in link.get_attribute("rel"),
+                  "social link opens safely in a new tab")
+        check(p.locator('meta[property="og:image"]').count() == 1 and
+              p.locator('meta[property="og:title"]').count() == 1 and
+              p.locator('meta[property="og:description"]').count() == 1,
+              "homepage Open Graph preview metadata is present")
+        check(p.locator('meta[name="twitter:card"]').get_attribute("content") == "summary_large_image",
+              "large social preview card is configured")
+    run("external-link arrow semantics, descriptive image copy and social metadata", recruiter_link_semantics_and_visual_copy)
+
+    def mobile_menu_closes_after_every_section_link():
+        p = newpage(390, motion="no-preference")
+        visit(p)
+        for href in ("#work", "#process", "#about", "#career", "#contact"):
+            menu = p.locator("#menu-toggle")
+            if menu.get_attribute("aria-expanded") != "true":
+                menu.click()
+            link = p.locator('#main-navigation a[href="' + href + '"]')
+            link.click()
+            p.wait_for_function("(expected) => location.hash === expected", arg=href)
+            check(menu.get_attribute("aria-expanded") == "false",
+                  "mobile drawer closes after " + href)
+    run("mobile navigation closes after every section selection", mobile_menu_closes_after_every_section_link)
+
+    def case_study_links_and_depth():
+        p = newpage()
+        visit(p)
+        cards = p.locator(".project-grid .project-open")
+        check(cards.count() == 7, "all seven case study links are present")
+        for i in range(cards.count()):
+            href = cards.nth(i).get_attribute("href")
+            check(href and href.startswith("./case-studies/"),
+                  "project card opens an on-site case study")
+            detail = newpage()
+            visit(detail, "/" + href.removeprefix("./"))
+            check(detail.locator("#challenge").count() == 1 and
+                  detail.locator("#decisions").count() == 1,
+                  "case study presents problem and design decisions " + href)
+            check(detail.locator('a[href*="figma.com"]').count() >= 1,
+                  "Figma design or prototype remains inside case study " + href)
+    run("on-site case study routes and Figma links", case_study_links_and_depth)
+
     def featured_project_hierarchy():
         for width in (390, 768, 1440):
             p = newpage(width)
