@@ -307,7 +307,7 @@ def browser_checks(engine, base):
 
     def featured_case_study_evidence_notices():
         expected = {
-            "resolveops": ("128 of 128 frames", "224 modeled checks", "36 scenario endpoints"),
+            "resolveops": ("128/128 reachable frames", "224/224 modeled checks passed", "36 scenario endpoints"),
             "hireflow": ("15 high-fidelity desktop screens", "24 component configurations",
                          "200 recorded prototype actions"),
             "interviewmate": ("20 primary mobile screens", "92 connected frames",
