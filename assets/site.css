@@ -253,3 +253,17 @@ main, footer { overflow-wrap: anywhere; }
   .project--flagship>.project-info>div{flex:0 1 auto}
 }
 @media print{.project--flagship{display:block!important}}
+
+/* Branded image fallbacks: quiet placeholders replace raw loading-error copy. */
+.asset-fallback-project{min-height:100%;gap:9px;padding:18px;background:linear-gradient(145deg,#fffdfa,#eee9df);border:1px solid var(--line);border-radius:12px}
+.asset-fallback-project .fallback-mark{display:grid;place-items:center;width:44px;height:44px;border-radius:13px;background:#eee7de;color:var(--accent);font-size:.78rem;font-weight:700;letter-spacing:.06em}
+.asset-fallback-project strong,.asset-fallback-bank strong{font-size:1.05rem;line-height:1.25}
+.asset-fallback-project>span:last-child,.asset-fallback-bank>span{font-size:.78rem;color:var(--muted)}
+.asset-fallback-bank strong{font-family:var(--serif);letter-spacing:.04em}
+.asset-fallback-gallery{gap:7px;background:var(--paper);border:1px solid var(--line)}
+.asset-fallback-gallery strong{font-size:.62rem;letter-spacing:.16em;color:var(--accent)}
+.asset-fallback-gallery span{font-size:.82rem;color:var(--muted)}
+.asset-unavailable{flex-direction:column;gap:7px;border:1px dashed var(--line);border-radius:8px;background:var(--paper);color:var(--muted)}
+.asset-unavailable:before{content:"A.";font:italic 1.45rem/1 var(--serif);color:var(--accent)}
+.weather-artwork-fallback:not([hidden]),.smart-home-artwork-fallback:not([hidden]),.ecommerce-fallback:not([hidden]){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.artwork-fallback-title{display:block;font-size:1rem;font-weight:700;line-height:1.3;color:inherit}
