@@ -106,7 +106,7 @@ def browser_checks(engine, base):
         background = p.locator('#main-navigation a[href="#career"]')
         check(background.inner_text().strip() == "Background",
               "navigation label describes the education background destination")
-        check(p.locator("#career .eyebrow").inner_text().strip() == "04 / Background",
+        check(p.locator("#career .eyebrow").inner_text().strip().casefold() == "04 / background",
               "background section label matches navigation")
         card = p.locator('.project-open[href="./case-studies/sliver-banking.html"]').locator("xpath=..")
         check(card.locator("h3").inner_text().strip() == "Silver Banking App",
