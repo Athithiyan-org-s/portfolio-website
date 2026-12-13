@@ -305,6 +305,26 @@ def browser_checks(engine, base):
                   "Figma design or prototype remains inside case study " + href)
     run("on-site case study routes and Figma links", case_study_links_and_depth)
 
+    def featured_case_study_evidence_notices():
+        expected = {
+            "resolveops": ("128/128 reachable frames", "224/224 modeled checks passed", "36 scenario endpoints"),
+            "hireflow": ("15 high-fidelity desktop screens", "24 component configurations",
+                         "200 recorded prototype actions"),
+            "interviewmate": ("20 primary mobile screens", "92 connected frames",
+                              "358 prototype actions", "51/51 modeled checks"),
+        }
+        for slug, evidence in expected.items():
+            p = newpage()
+            visit(p, "/case-studies/" + slug + ".html")
+            notice = p.locator(".case-notice").inner_text().lower()
+            check("prototype evidence" in notice,
+                  "featured case study leads with prototype evidence: " + slug)
+            check("no measured business outcomes are claimed" not in notice,
+                  "apologetic disclaimer removed from case notice: " + slug)
+            check(all(item in notice for item in evidence),
+                  "case notice highlights documented evidence: " + slug)
+    run("featured case studies lead with verifiable prototype evidence", featured_case_study_evidence_notices)
+
     def featured_project_hierarchy():
         for width in (390, 768, 1440):
             p = newpage(width)
