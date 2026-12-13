@@ -227,8 +227,12 @@ def browser_checks(engine, base):
         check(not any(term in certificate for term in
                       ("user research", "wireframing", "prototyping", "usability principles")),
               "certification no longer repeats the About methods list")
-        check(p.locator("#career .entry").first.locator(".entry-type").inner_text().strip() == "2024–2026",
-              "MCA dates remain unchanged until graduation status is confirmed")
+        mca = p.locator("#career .entry").first
+        check(mca.locator(".entry-type").inner_text().strip() == "2024–2026",
+              "MCA study dates remain accurate")
+        check("Nandha Engineering College, Erode" in mca.locator("p").inner_text()
+              and "Graduated 2026" in mca.locator("p").inner_text(),
+              "MCA entry clearly confirms graduation and institution")
     run("about section, tool clarity and practical certification takeaway", recruiter_about_and_certification)
 
     def recruiter_link_semantics_and_visual_copy():
