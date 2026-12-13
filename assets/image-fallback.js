@@ -14,14 +14,16 @@
       if (!fallback) {
         fallback = document.createElement('span');
         fallback.className = 'asset-unavailable';
-        fallback.setAttribute('role', 'img');
-        fallback.setAttribute('aria-label', (image.alt || 'Project image') + ' — image unavailable');
-        fallback.textContent = 'Image unavailable — ' + (image.alt || 'Project image');
+        fallback.textContent = 'Project preview';
         image.after(fallback);
-      } else if (image.dataset.fallback === 'previous') {
-        // The existing initials are decorative until the photo is unavailable.
-        fallback.setAttribute('role', 'img');
-        fallback.setAttribute('aria-label', (image.alt || 'Profile photo') + ' — image unavailable');
+      }
+      // Linked fallbacks remain groups so their Figma action stays accessible.
+      // Non-interactive placeholders expose the source image description.
+      const hasLink = !!fallback.querySelector('a[href]');
+      fallback.setAttribute('role', hasLink ? 'group' : 'img');
+      fallback.setAttribute('aria-label',
+        (image.alt || 'Project image') + ' — preview fallback');
+      if (image.dataset.fallback === 'previous') {
         fallback.removeAttribute('aria-hidden');
       }
       image.dataset.assetState = 'unavailable';

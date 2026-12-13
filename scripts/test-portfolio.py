@@ -100,6 +100,75 @@ def browser_checks(engine, base):
             check(nxt == expected[(i+1) % len(expected)], "next project " + path)
     run("seven project cards, sitemap and circular navigation", project_collection)
 
+    def recruiter_copy_consistency():
+        p = newpage()
+        visit(p)
+        background = p.locator('#main-navigation a[href="#career"]')
+        check(background.inner_text().strip() == "Background",
+              "navigation label describes the education background destination")
+        check(p.locator("#career .eyebrow").inner_text().strip().casefold() == "04 / background",
+              "background section label matches navigation")
+        card = p.locator('.project-open[href="./case-studies/sliver-banking.html"]').locator("xpath=..")
+        check(card.locator("h3").inner_text().strip() == "Silver Banking App",
+              "homepage uses the Silver Banking brand spelling")
+        for path in PAGES:
+            visit(p, path)
+            check("Sliver" not in p.locator("body").inner_text(),
+                  "no visible Sliver typo on " + path)
+        visit(p, "/case-studies/sliver-banking.html")
+        check(p.locator(".case-hero h1").inner_text().strip() == "Silver Banking App",
+              "case study heading matches SilverBank logo")
+        check(p.title() == "Silver Banking App | Athithiyan — UI/UX Portfolio",
+              "document title uses corrected brand spelling")
+        check(p.locator('meta[property="og:title"]').get_attribute("content") ==
+              "Silver Banking App | Athithiyan — UI/UX Portfolio",
+              "social preview title uses corrected brand spelling")
+    run("recruiter-facing navigation and SilverBank naming consistency", recruiter_copy_consistency)
+
+    def clean_image_fallbacks():
+        fallback_selector = (
+            ".asset-fallback:visible, .asset-unavailable:visible, "
+            ".weather-artwork-fallback:visible, .smart-home-artwork-fallback:visible, "
+            ".ecommerce-fallback:visible, .portrait-fallback:visible"
+        )
+        for path in PAGES:
+            p = newpage(390)
+            p.route("**/*", lambda route: route.abort()
+                    if route.request.resource_type == "image" else route.continue_())
+            visit(p, path)
+            images = p.locator("img[src]")
+            total = images.count()
+            check(total > 0, "page contains source images " + path)
+            for i in range(total):
+                images.nth(i).evaluate(
+                    "el => el.scrollIntoView({block:'center', behavior:'instant'})")
+                p.wait_for_function(
+                    "(i) => document.querySelectorAll('img[src]')[i].dataset.assetState === 'unavailable'",
+                    arg=i)
+            fallbacks = p.locator(fallback_selector)
+            check(fallbacks.count() == total,
+                  "each failed image has one visible branded fallback " + path)
+            details = fallbacks.evaluate_all("""els => els.map(el => ({
+                text: (el.innerText || el.textContent || '').toLowerCase(),
+                role: el.getAttribute('role'),
+                label: el.getAttribute('aria-label'),
+                display: getComputedStyle(el).display
+            }))""")
+            check(all(not any(term in item["text"] for term in
+                              ("temporarily unavailable", "artwork unavailable", "image unavailable"))
+                      for item in details),
+                  "no raw unavailable error copy is shown " + path)
+            check(all(item["role"] in ("img", "group") and item["label"]
+                      for item in details),
+                  "fallbacks retain accessible image descriptions " + path)
+            check(all(item["display"] != "none" for item in details),
+                  "fallback placeholders remain visible " + path)
+            check(p.locator("h1").is_visible(), "page content remains visible " + path)
+            check(p.evaluate("document.documentElement.scrollWidth <= innerWidth + 2"),
+                  "fallback layout has no horizontal overflow " + path)
+            p.close()
+    run("branded accessible image fallbacks across every page", clean_image_fallbacks)
+
     def featured_project_hierarchy():
         for width in (390, 768, 1440):
             p = newpage(width)
